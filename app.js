@@ -52,13 +52,26 @@
     home: '<path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/>',
     calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',
     chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-    left: '<path d="m15 5-7 7 7 7"/>', right: '<path d="m9 5 7 7-7 7"/>', check: '<path d="m5 13 4 4L19 7"/>'
+    left: '<path d="m15 5-7 7 7 7"/>', right: '<path d="m9 5 7 7-7 7"/>', check: '<path d="m5 13 4 4L19 7"/>',
+    close: '<path d="M6 6l12 12M18 6 6 18"/>',
+    sound: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.5zM15.5 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>',
+    mute: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.5zM16 9.500l5 5M21 9.500l-5 5"/>',
+    pause: '<path class="solid" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/>',
+    play: '<path class="solid" d="M8 5.500v13L19 12z"/>',
+    prev: '<path class="solid" d="M18 6v12l-9-6z"/><path d="M6.500 6v12"/>',
+    next: '<path class="solid" d="M6 6v12l9-6z"/><path d="M17.500 6v12"/>'
   };
   const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 
   const TABS = [['home', 'home', 'Danes'], ['calendar', 'calendar', 'Koledar'], ['progress', 'chart', 'Napredek']];
   let lastTab = 0;
   const buzz = p => { try { navigator.vibrate?.(p); } catch (e) {} };
+  function tap(button, dx = 0) {
+    if (still()) return;
+    const opt = { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' };
+    button.firstElementChild.animate(dx ? [{ transform: 'none' }, { transform: `translateX(${dx}px)` }, { transform: 'none' }] : [{ transform: 'scale(.5)', opacity: 0 }, { transform: 'scale(1.15)', opacity: 1, offset: .7 }, { transform: 'none' }], opt);
+    button.animate([{ boxShadow: '0 0 0 0 rgb(150 150 160 / .5)' }, { boxShadow: '0 0 0 12px rgb(150 150 160 / 0)' }], opt);
+  }
   const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function render(name, html, tabs) {
@@ -84,6 +97,7 @@
       nav.style.setProperty('--i', idx);
       lastTab = idx;
     }
+    app.querySelectorAll('[data-roll]').forEach(el => roll(el, el.dataset.roll, changed));
     on('[data-tab]', b => { buzz(8); ({ home, calendar, progress: progressView })[b.dataset.tab](); });
   }
   const on = (sel, fn) => app.querySelectorAll(sel).forEach(el => el.addEventListener('click', () => fn(el)));
@@ -152,21 +166,61 @@
     const amount = ex.kind === 'reps' ? `${item.n} ponovitev` : `${item.n} s`;
     return `${item.sets} × ${amount}${ex.sides === 2 ? ', vsaka stran' : ''}`;
   }
-  const thumb = id => { const svg = {}; Figure.draw(svg, EX[id], 1); return `<svg class="thumb" viewBox="0 0 320 250" aria-hidden="true">${svg.innerHTML}</svg>`; };
+  const thumb = id => { const svg = {}; Figure.draw(svg, EX[id], 1); return `<svg class="thumb" viewBox="${svg.vb}" aria-hidden="true">${svg.innerHTML}</svg>`; };
   const exerciseList = items => `<ol class="list">${items.map((i, n) => `<li><button data-n="${n}">${thumb(i.id)}<span>${EX[i.id].name}<small>${doseText(i)}</small></span><em class="num">${clock(Plan.itemSec(i))}</em></button></li>`).join('')}</ol>`;
 
-  function ring(done, of) {
-    return `<svg class="goal" viewBox="0 0 40 40" role="img" aria-label="${done} od ${of} ta teden"><circle cx="20" cy="20" r="16"/><circle class="val" cx="20" cy="20" r="16" pathLength="1" style="stroke-dashoffset:${1 - done / of}"/><text x="20" y="24.5">${done}</text></svg>`;
+  // trije obroči: koliko vadb posameznega fokusa je ta teden opravljenih
+  const GOALS = [2, 2, 1];
+  function rings() {
+    const have = [0, 0, 0];
+    for (let i = 0; i < 7; i++) { const e = done_(addDays(monday(today()), i)); if (e && catOf(e.day) < 3) have[catOf(e.day)]++; }
+    const R = [52, 39, 26];
+    return `<div class="rings"><svg viewBox="0 0 120 120" role="img" aria-label="${GOALS.map((g, c) => `${CATS[c]} ${have[c]} od ${g}`).join(', ')}">${GOALS.map((g, c) => `<g class="c${c}"><circle class="track" cx="60" cy="60" r="${R[c]}"/>${have[c] ? `<circle class="val" cx="60" cy="60" r="${R[c]}" pathLength="1" style="stroke-dashoffset:${1 - Math.min(1, have[c] / g)}"/>` : ''}</g>`).join('')}</svg>
+      <dl>${GOALS.map((g, c) => `<div class="c${c}"><dt>${CATS[c]}</dt><dd class="num"><span data-roll="${have[c]}"></span><small>/${g}</small></dd></div>`).join('')}</dl></div>`;
   }
-  function tween(el, to, fmt) {
-    const from = Number(el.dataset.v || to); el.dataset.v = to;
-    if (from === to || still()) { el.textContent = fmt(to); return; }
-    const t0 = performance.now();
-    (function step(now) {
-      const u = Math.min(1, (now - t0) / 350);
-      el.textContent = fmt(Math.round(from + (to - from) * (1 - Math.pow(1 - u, 3))));
-      if (u < 1 && el.isConnected) requestAnimationFrame(step);
-    })(t0);
+  // številka se zavrti: spremenjena števka odide, nova pride (navzgor, če raste)
+  function roll(el, value, animate = true) {
+    const text = String(value), old = el.dataset.v ?? text.replace(/\d/g, '0');
+    if (el.dataset.v === text) return;
+    el.dataset.v = text;
+    el.setAttribute('aria-label', text);
+    if (!animate || still()) { el.textContent = text; return; }
+    const up = Number(text.replace(/\D/g, '')) >= Number(old.replace(/\D/g, '')) ? 1 : -1;
+    const opt = { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' };
+    el.textContent = '';
+    [...text].forEach((ch, i) => {
+      const was = old[old.length - text.length + i] || '';
+      const box = document.createElement('span'), now = document.createElement('span');
+      box.className = 'digit'; box.setAttribute('aria-hidden', 'true'); now.textContent = ch; box.appendChild(now); el.appendChild(box);
+      if (was === ch) return;
+      const gone = document.createElement('i'); gone.textContent = was; box.appendChild(gone);
+      now.animate([{ transform: `translateY(${up * 100}%)` }, { transform: 'none' }], opt);
+      gone.animate([{ transform: 'none' }, { transform: `translateY(${-up * 100}%)` }], { ...opt, fill: 'forwards' }).onfinish = () => gone.remove();
+    });
+  }
+
+  // edino veliko praznovanje: ko je zaključen cel teden
+  const weekCount = () => [...Array(5)].filter((_, i) => done_(addDays(monday(today()), i))).length;
+  function celebrate() {
+    buzz([60, 50, 60, 50, 200]);
+    [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, i === 3 ? 450 : 140), i * 130));
+    if (still()) return;
+    const layer = document.createElement('div');
+    layer.className = 'confetti'; layer.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(layer);
+    const W = window.innerWidth, H = window.innerHeight;
+    for (let i = 0; i < 110; i++) {
+      const bit = document.createElement('i'), side = i % 2, x0 = side ? W : 0;
+      const x = x0 + (side ? -1 : 1) * (W * (.1 + Math.random() * .8)), peak = H * (.08 + Math.random() * .45);
+      bit.style.background = `var(--c${i % 4})`;
+      layer.appendChild(bit);
+      bit.animate([
+        { transform: `translate(${x0}px,${H * .8}px) rotate(0deg)`, opacity: 1, easing: 'cubic-bezier(.1,.7,.3,1)' },
+        { transform: `translate(${x}px,${peak}px) rotate(${360 + Math.random() * 360}deg)`, opacity: 1, offset: .4, easing: 'cubic-bezier(.5,0,.9,.6)' },
+        { transform: `translate(${x + (Math.random() - .5) * 80}px,${H + 30}px) rotate(${900 + Math.random() * 500}deg)`, opacity: .8 }
+      ], { duration: 2000 + Math.random() * 900, delay: Math.random() * 200, fill: 'both' });
+    }
+    setTimeout(() => layer.remove(), 3200);
   }
 
   function home() {
@@ -179,19 +233,20 @@
       return on('#opt', () => { chosenDay = 6; screen = ''; home(); });
     }
     const pos = Plan.position(fromIso(state.start), today()), isDone = done_(today());
-    const goal = [...Array(5)].filter((_, i) => done_(addDays(monday(today()), i))).length;
     let s = current(), shown = Math.min(3, s.items.length - 1);
+    const run = savedRun();
     app.dataset.cat = catOf(s.title);
-    render('home', `${head}<h1>${s.title}</h1><p class="muted"><i class="dot"></i>${cap(s.sub)}</p></header>
-      <section class="hero"><button class="peek" aria-label="Pokaži naslednjo vajo">${stage('Vaja iz današnje vadbe')}<span id="caption"></span></button>
-        <dl><div><dt>Trajanje</dt><dd class="num" id="dur"></dd></div><div><dt>Vaj</dt><dd class="num" id="cnt"></dd></div><div><dt>Sklop ${pos.block + 1}</dt><dd>teden ${pos.inBlock + 1}/4</dd></div></dl></section>
-      <section class="card"><div class="head"><h2>Ta teden</h2>${ring(goal, 5)}</div>${weekStrip()}</section>
-      ${isDone ? '<p class="note">Današnja vadba je opravljena. Lahko jo ponoviš.</p>' : ''}
+    render('home', `${head}<h1>Danes</h1></header>
+      <section class="hero"><div class="title"><h2>${s.title}</h2><p><i class="dot"></i>${cap(s.sub)}</p></div>
+        <button class="peek" aria-label="Pokaži naslednjo vajo">${stage('Vaja iz današnje vadbe')}<span id="caption"></span></button>
+        <dl><div><dt>Trajanje</dt><dd class="num" id="dur"></dd></div><div><dt>Vaj</dt><dd class="num" id="cnt"></dd></div><div><dt>Sklop ${pos.block + 1}</dt><dd>teden ${pos.inBlock + 1}/4</dd></div></dl>
+        <button class="primary" id="start">${run ? `Nadaljuj vadbo, ${run.pct} %` : isDone ? 'Ponovi vadbo' : 'Začni vadbo'}</button>${run ? '<button class="again" id="again">Začni znova</button>' : ''}</section>
+      <section class="card"><h2>Ta teden</h2>${rings()}${weekStrip()}</section>
+      ${isDone ? '<p class="note">Današnja vadba je opravljena.</p>' : ''}
       <section><h2>Kako si danes?</h2><div class="seg" data-on="${+check.tired}"><i></i><button data-tired="0">Dobro</button><button data-tired="1">Utrujen</button></div>
         <h2>Te kaj boli?</h2><div class="chips"><button data-pain="">Nič</button>${PAINS.map(p => `<button data-pain="${p}">${cap(p)}</button>`).join('')}</div>
         <div class="fold" id="warn"><p class="note">Vaje za boleči del sem zamenjal z lažjimi. Ob hudi bolečini, oteklini ali če ne moreš stopiti na nogo ne vadi in pojdi k zdravniku.</p></div></section>
-      <section><h2>Vaje</h2><div id="list" class="card group"></div></section>
-      <div class="dock"><button class="primary" id="start">Začni vadbo</button></div>`, true);
+      <section><h2>Vaje</h2><div id="list" class="card group"></div></section>`, true);
 
     const svg = app.querySelector('.hero svg');
     const feature = () => {
@@ -206,8 +261,8 @@
       app.querySelector('.seg').dataset.on = +check.tired;
       app.querySelectorAll('[data-pain]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pain ? check.pain.includes(b.dataset.pain) : !check.pain.length));
       app.querySelector('#warn').classList.toggle('open', !!check.pain.length);
-      tween(app.querySelector('#dur'), s.seconds, clock);
-      tween(app.querySelector('#cnt'), s.items.length, String);
+      roll(app.querySelector('#dur'), clock(s.seconds));
+      roll(app.querySelector('#cnt'), s.items.length);
       const list = app.querySelector('#list');
       list.innerHTML = exerciseList(s.items);
       if (animate) { list.classList.remove('swap'); void list.offsetWidth; list.classList.add('swap'); }
@@ -221,7 +276,8 @@
       update(true);
     });
     on('.peek', () => { buzz(8); shown = (shown + 1) % s.items.length; svg.classList.remove('swap'); void svg.getBoundingClientRect(); svg.classList.add('swap'); feature(); });
-    on('#start', () => { buzz(20); play(current()); });
+    on('#start', () => { buzz(20); run ? play(run.session, run) : play(current()); });
+    on('#again', () => { buzz(8); dropRun(); screen = ''; home(); });
     update(false);
   }
 
@@ -270,7 +326,7 @@
       <section class="card"><div class="head"><button class="quiet" data-move="-1" aria-label="Prejšnji mesec">${icon('left')}</button><h2>${cap(month.toLocaleDateString('sl-SI', { month: 'long', year: 'numeric' }))}</h2><button class="quiet" data-move="1" aria-label="Naslednji mesec">${icon('right')}</button></div>
         <div class="cal">${['po', 'to', 'sr', 'če', 'pe', 'so', 'ne'].map(x => `<span>${x}</span>`).join('')}${'<span></span>'.repeat(blank)}${cells}</div>
         <p class="legend">${CATS.map((n, i) => `<span><i class="c${i}"></i>${n}</span>`).join('')}<span><i class="missed"></i>Izpuščeno</span></p></section>
-      <dl class="stats"><div><dt>Vadb</dt><dd class="num">${count}</dd></div><div><dt>Minut</dt><dd class="num">${mins}</dd></div><div><dt>Delovnih dni</dt><dd class="num">${due ? Math.min(100, Math.round(workDone / due * 100)) + ' %' : '–'}</dd></div></dl>
+      <dl class="stats"><div><dt>Vadb</dt><dd class="num" data-roll="${count}"></dd></div><div><dt>Minut</dt><dd class="num" data-roll="${mins}"></dd></div><div><dt>Delovnih dni</dt><dd class="num">${due ? Math.min(100, Math.round(workDone / due * 100)) + ' %' : '–'}</dd></div></dl>
       <section id="day"></section>`, true);
     on('[data-move]', b => { buzz(8); month = new Date(y, m + Number(b.dataset.move), 1); calendar(); app.querySelector('.cal').classList.add(b.dataset.move === '1' ? 'from-right' : 'from-left'); });
     on('[data-date]', b => {
@@ -345,11 +401,11 @@
     const totals = CATS.map((_, c) => ({ min: all.filter(e => catOf(e.day) === c).reduce((a, e) => a + (e.min || 0), 0), n: all.filter(e => catOf(e.day) === c).length }));
     const most = Math.max(1, ...totals.map(t => t.min));
     render('progress', `<header><h1>Napredek</h1></header>
-      <section class="lead"><p class="muted">Ta teden</p><p class="figure num">${now.min}<small>min</small></p><p class="muted num">Prejšnji teden: ${prev.min} min</p></section>
+      <section class="lead"><p class="muted">Ta teden</p><p class="figure num"><span data-roll="${now.min}"></span><small>min</small></p><p class="muted num">Prejšnji teden: ${prev.min} min</p></section>
       <section class="card"><div class="head"><h2>Minute po tednih</h2><span class="muted key"><i></i>cilj 60 min</span></div>
         <div class="range">${[4, 8, 12].map(n => `<button data-span="${n}" aria-pressed="${n === span}">${n === 4 ? '4 tedni' : n + ' tednov'}</button>`).join('')}</div>
         <div id="readout" class="readout num"></div>${weekChart(weeks, -1)}</section>
-      <dl class="strip card"><div><dt>Trenutni niz</dt><dd class="num">${s.now}</dd></div><div><dt>Najdaljši niz</dt><dd class="num">${s.best}</dd></div><div><dt>Vseh vadb</dt><dd class="num">${all.length}</dd></div></dl>
+      <dl class="strip card"><div><dt>Trenutni niz</dt><dd class="num" data-roll="${s.now}"></dd></div><div><dt>Najdaljši niz</dt><dd class="num" data-roll="${s.best}"></dd></div><div><dt>Vseh vadb</dt><dd class="num" data-roll="${all.length}"></dd></div></dl>
       <section class="card"><h2>Kaj si treniral</h2>${totals.map((t, c) => `<div class="focus"><span><i class="c${c}"></i>${CATS[c]}</span><span class="muted num">vadb: ${t.n}, ${t.min} min</span><b><em class="c${c}" style="transform:scaleX(${t.min / most})"></em></b></div>`).join('')}</section>
       <section class="card"><h2>Test ravnotežja in moči</h2>
         <p class="muted">${!last ? 'Testa še ni. Naredi prvega ta teden.' : wait > 0 ? `Naslednji test čez ${wait} dni.` : 'Čas je za nov test.'}</p>
@@ -407,33 +463,62 @@
   }
   async function keepAwake() { try { lock = await navigator.wakeLock.request('screen'); } catch (e) {} }
 
-  function play(session) {
+  /* prekinjena vadba: shrani se, da jo lahko nadaljuješ isti dan */
+  const RUN = KEY + '-run';
+  const savedRun = () => {
+    try {
+      const r = JSON.parse(localStorage.getItem(RUN));
+      return r && r.date === iso(today()) && r.session.items.every(i => EX[i.id]) ? r : null;
+    } catch (e) { return null; }
+  };
+  const dropRun = () => { try { localStorage.removeItem(RUN); } catch (e) {} };
+  let leave = null, stop = null; // zapusti / ustavi trenutno vadbo
+  window.addEventListener('popstate', () => { if (screen === 'play') leave?.(); }); // gumb Nazaj na telefonu
+  document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') stop?.(); });
+  window.addEventListener('pagehide', () => { if (screen === 'play') stop?.(); });
+
+  function play(session, resume) {
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {}
     keepAwake();
     const steps = session.items.flatMap(Plan.stepsFor);
-    let k = 0, t = 0, last = performance.now(), paused = false, shown = -1, mark = '', active = 0;
-    render('play', `<div class="top"><button class="quiet" id="quit">Končaj</button><span class="muted num" id="left"></span><button class="quiet" id="snd">Zvok ${sound ? 'vklopljen' : 'izklopljen'}</button></div>
-      <div class="bar"><i id="bar"></i></div>${stage('Prikaz vaje')}
-      <div><h2 id="name"></h2><p class="muted" id="cue"></p></div>
-      <div class="timer"><p class="phase" id="phase"></p><div class="dial"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle class="val" id="arc" cx="60" cy="60" r="54" pathLength="1"/></svg><p class="num"><b id="big"></b><span class="muted" id="unit"></span></p></div><p class="muted" id="upnext"></p></div>
-      <div class="bottom"><div class="row"><button id="prev">Nazaj</button><button class="primary" id="pause">Premor</button><button id="next">Naprej</button></div></div>`);
+    let k = 0, t = 0, last = performance.now(), paused = false, shown = -1, mark = '', active = 0, kept = -1;
+    if (resume) { k = Math.min(resume.k, steps.length - 1); t = resume.t; active = resume.active; Object.assign(check, resume.check); }
+    else dropRun();
+    if (!history.state?.play) history.pushState({ play: true }, '');
+    const spans = session.items.map(item => Plan.stepsFor(item).reduce((a, s) => a + s.sec, 0));
+    render('play', `<div class="top"><button class="ib" id="quit" aria-label="Pavza in nazaj">${icon('close')}</button><div class="total"><b class="num" id="pct"></b><span class="muted num" id="left"></span></div><button class="ib" id="snd" aria-label="Zvok" aria-pressed="${sound}">${icon(sound ? 'sound' : 'mute')}</button></div>
+      <div class="segments" role="progressbar" aria-label="Napredek vadbe" aria-valuemin="0" aria-valuemax="100">${spans.map(sec => `<span style="flex-grow:${sec}"><i></i></span>`).join('')}</div>
+      ${stage('Prikaz vaje')}
+      <div class="what"><p class="muted num" id="nr"></p><h2 id="name"></h2><p class="muted" id="cue"></p></div>
+      <div class="timer"><div class="dial"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle class="val" id="arc" cx="60" cy="60" r="54" pathLength="1"/></svg><p class="num"><b id="big"></b><span class="muted" id="unit"></span></p></div><p class="phase" id="phase"></p><div class="sets" id="sets" aria-hidden="true"></div></div>
+      <p class="muted next-up" id="upnext"></p>
+      <div class="bottom"><div class="controls"><button class="ib mid" id="prev" aria-label="Nazaj">${icon('prev')}</button><button class="ib big primary" id="pause" aria-label="Premor">${icon('pause')}</button><button class="ib mid" id="next" aria-label="Naprej">${icon('next')}</button></div></div>`);
     const $ = id => app.querySelector('#' + id), svg = app.querySelector('.stage svg');
     const total = session.seconds;
     const before = i => steps.slice(0, i).reduce((a, s) => a + s.sec, 0);
     const jump = i => { k = i; t = 0; shown = -1; };
 
-    on('#quit', () => { cancelAnimationFrame(raf); lock?.release?.(); home(); });
-    on('#snd', b => { sound = !sound; b.textContent = 'Zvok ' + (sound ? 'vklopljen' : 'izklopljen'); });
-    on('#pause', b => { paused = !paused; b.textContent = paused ? 'Nadaljuj' : 'Premor'; last = performance.now(); if (!paused) keepAwake(); });
-    on('#next', () => { if (k + 1 >= steps.length) return finish(); jump(k + 1); });
-    on('#prev', () => {
+    const bars = [...app.querySelectorAll('.segments i')];
+    const keep = () => { try { localStorage.setItem(RUN, JSON.stringify({ date: iso(today()), session, k, t, active, check, pct: Math.floor((before(k) + t) / total * 100) })); } catch (e) {} };
+    leave = () => { keep(); cancelAnimationFrame(raf); lock?.release?.(); leave = stop = null; home(); };
+    on('#quit', () => history.state?.play ? history.back() : leave());
+    // nova ikona priskoči na mesto, okrog gumba se razširi obroč
+    const swapIcon = (b, name) => { b.innerHTML = icon(name); tap(b); };
+    on('#snd', b => { sound = !sound; b.setAttribute('aria-pressed', sound); swapIcon(b, sound ? 'sound' : 'mute'); buzz(8); });
+    const setPaused = value => { paused = value; const b = $('pause'); swapIcon(b, paused ? 'play' : 'pause'); b.setAttribute('aria-label', paused ? 'Nadaljuj' : 'Premor'); last = performance.now(); if (!paused) keepAwake(); else keep(); };
+    on('#pause', () => { buzz(12); setPaused(!paused); });
+    stop = () => { if (!paused) setPaused(true); else keep(); }; // zapreš telefon ali greš v drugo aplikacijo
+    on('#next', b => { tap(b, 4); buzz(8); if (k + 1 >= steps.length) return finish(); jump(k + 1); });
+    on('#prev', b => { tap(b, -4); buzz(8);
       const first = steps.findIndex(s => s.item === steps[k].item);
       jump(t < 3 && k === first && first > 0 ? steps.findIndex(s => s.item === steps[first - 1].item) : first);
     });
 
     function finish() {
       cancelAnimationFrame(raf); lock?.release?.(); beep(880, 400);
+      dropRun(); leave = stop = null;
       done(session, Math.max(1, Math.round(active / 60)));
+      if (history.state?.play) history.back();
     }
 
     (function loop(now) {
@@ -453,6 +538,7 @@
         $('cue').textContent = ex.cue;
         const nx = session.items[session.items.indexOf(s.item) + 1];
         $('upnext').textContent = nx ? 'Naslednja: ' + EX[nx.id].name : 'Zadnja vaja';
+        $('nr').textContent = `Vaja ${session.items.indexOf(s.item) + 1} od ${session.items.length}`;
         if (s.type === 'intro') for (const el of [svg, $('name'), $('cue')]) { el.classList.remove('swap'); void el.getBoundingClientRect(); el.classList.add('swap'); }
         app.classList.toggle('resting', s.type !== 'work');
         buzz(s.type === 'work' ? 40 : 15);
@@ -461,6 +547,10 @@
       const left = s.sec - t;
       let phase, big, unit;
       const side = ex.sides === 2 ? (s.side ? 'druga stran' : 'prva stran') : '';
+      const sets = $('sets');
+      if (sets.childElementCount !== s.item.sets) sets.innerHTML = '<i></i>'.repeat(s.item.sets);
+      [...sets.children].forEach((dot, i) => { dot.className = i < s.set || (i === s.set && s.type === 'rest') ? 'full' : i === s.set ? 'on' : ''; });
+      sets.hidden = s.item.sets < 2;
       if (s.type === 'work') {
         const set = s.item.sets > 1 ? `Serija ${s.set + 1} od ${s.item.sets}` : 'Delaj';
         phase = side ? `${set}, ${side}` : set;
@@ -476,27 +566,33 @@
         Figure.draw(svg, ex, ex.beat ? progress(ex, t) : .5 - .5 * Math.cos(t * 1.6));
       }
       $('phase').textContent = phase;
-      if ($('big').textContent !== String(big)) {
-        $('big').textContent = big;
-        if (ex.kind === 'reps' && s.type === 'work' && !still()) $('big').animate([{ transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
-      }
+      // zadnje tri sekunde: krog utripne ob vsaki
+      if (unit === 's' && big >= 1 && big <= 3 && !paused && $('big').dataset.v !== String(big) && !still()) app.querySelector('.dial').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.09)', offset: .4 }, { transform: 'scale(1)' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      roll($('big'), big);
       $('arc').style.strokeDashoffset = 1 - Math.min(1, t / s.sec);
       $('unit').textContent = unit;
       const gone = before(k) + Math.min(t, s.sec);
       $('left').textContent = 'še ' + clock(Math.max(0, total - gone));
-      $('bar').style.transform = `scaleX(${gone / total})`;
+      const pct = Math.min(100, Math.floor(gone / total * 100));
+      roll($('pct'), pct + ' %');
+      app.querySelector('.segments').setAttribute('aria-valuenow', pct);
+      spans.reduce((from, sec, i) => { bars[i].style.transform = `scaleX(${Math.min(1, Math.max(0, (gone - from) / sec))})`; return from + sec; }, 0);
+      if (Math.floor(active) !== kept) { kept = Math.floor(active); keep(); }
       raf = requestAnimationFrame(loop);
     })(last);
   }
 
   function done(session, minutes) {
-    const key = iso(today());
+    const key = iso(today()), before = weekCount();
     state.log[key] = { min: minutes, day: session.title, tired: check.tired, pain: check.pain.slice(), items: session.items.map(i => ({ id: i.id, sets: i.sets, n: i.n })) };
     save();
-    buzz([40, 60, 40]);
-    render('done', `<svg class="tick" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="36" pathLength="1"/><path d="m25 41 10 10 21-22" pathLength="1"/></svg><header><h1>Opravljeno</h1><p class="muted">${session.title}, <span class="num">${minutes}</span> min. Niz: <span class="num">${streaks().now}</span></p></header>${weekStrip()}
+    const week = before < 5 && weekCount() === 5;
+    if (!week) buzz([40, 60, 40]);
+    render('done', `<svg class="tick" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="36" pathLength="1"/><path d="m25 41 10 10 21-22" pathLength="1"/></svg><header><h1>${week ? 'Teden zaključen' : 'Opravljeno'}</h1><p class="muted">${session.title}, <span class="num" data-roll="${minutes}"></span> min. Niz: <span class="num" data-roll="${streaks().now}"></span></p></header>${weekStrip()}
       <section><h2>Kako težko je bilo?</h2><p class="muted">Glede na odgovor prilagodim naslednje vadbe.</p></section>
       <div class="bottom"><button data-r="1">Prelahko</button><button class="primary" data-r="0">Ravno prav</button><button data-r="-1">Pretežko</button></div>`);
+    app.querySelector('.week .today')?.classList.add('fresh');
+    if (week) { app.querySelectorAll('.week .done').forEach((d, i) => d.style.setProperty('--n', i)); app.querySelector('.week').classList.add('full'); celebrate(); }
     on('[data-r]', b => {
       state.level = Math.max(-2, Math.min(3, state.level + Number(b.dataset.r)));
       state.log[key].feel = Number(b.dataset.r);

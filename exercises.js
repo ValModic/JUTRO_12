@@ -155,5 +155,19 @@
   ex('meca', 'Razteg meč ob steni', 'Zadnja noga iztegnjena, peta na tleh.', hold(30, 1, {
     sides: 2, A: P(165, [35, -10, 90], [80, 100], [-20, -20, 90]), B: P(158, [50, -22, 90], [85, 105], [-32, -32, 90]), anchor: ['ankF', 125, 221], props: [['wall', 232]], hl: ['legF'] }));
 
+  /* pogledi: kjer stranski pogled ne pokaže giba dovolj jasno */
+  const set = (id, o) => Object.assign(E[id], o);
+  const top = (t, legs, armN, armF) => ({ t, h: null, lN: legs, lF: [-legs[0], -legs[1], -legs[2]], aN: armN, aF: armF });
+  // Y in T ter stisk žoge sta najbolj jasna od zgoraj
+  set('yt', { view: 'top', anchor: ['hip', 160, 150], A: top(180, [8, 4, 20], [20, 10], [-20, -10]), B: top(180, [8, 4, 20], [145, 148], [-145, -148]), hl: ['armN', 'armF'], arrow: ['handN', 'handF'] });
+  set('primikalke', { view: 'top', anchor: ['hip', 160, 130], A: top(180, [24, -12, 30], [25, 15], [-25, -15]), B: top(180, [11, -10, 30], [25, 15], [-25, -15]), props: [['ball', 160, 172]], arrow: false });
+  // školjka: stopali ostaneta skupaj, odpre se samo zgornje koleno
+  set('skoljka', { B: { t: 268, h: 262, lN: [122, -47, -47], aN: [95, 95], lF: [82, -82, -82], aF: [95, 95] }, arrow: ['kneeN'], props: [] });
+  // drobni gibi stopala: brez puščice
+  for (const id of ['everzija', 'pete']) set(id, { arrow: false });
+  // rotacije: puščica ob dlani
+  for (const id of ['zunanja', 'notranja', 'rot_90']) set(id, { arrow: ['handN'] });
+  set('pristanek', { arrow: ['hip'] });
+
   window.EX = E;
 })();

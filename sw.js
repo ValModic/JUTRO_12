@@ -1,5 +1,5 @@
 // Najprej omrežje, brez povezave pa shranjena kopija.
-const CACHE = 'jutro12-v4';
+const CACHE = 'jutro12-v11';
 const FILES = ['./', 'index.html', 'style.css', 'figure.js', 'exercises.js', 'plan.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));

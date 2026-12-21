@@ -113,30 +113,31 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
 details[open]>*+*{margin-top:8px}
 
 /* gibanje: ena krivulja, kratki časi */
-:root{--ease:cubic-bezier(.2,.8,.2,1)}
+:root{--ease:cubic-bezier(.2,.8,.2,1);--t:.2s}
 body{overscroll-behavior-y:none;user-select:none;-webkit-user-select:none}
 input,textarea{user-select:text;-webkit-user-select:text}
 button{touch-action:manipulation;transition:background-color .2s var(--ease),border-color .2s var(--ease),color .2s var(--ease),transform .12s var(--ease)}
+.week .today.fresh b{animation:pop var(--t) var(--ease) .25s backwards}
 button:active{transform:scale(.96)}
-.enter>:not(.tabs):not(.dock):not(dialog){animation:in .38s var(--ease) both;animation-delay:calc(var(--n)*45ms)}
-.enter>.dock{animation:up .38s var(--ease) both}
+.enter>:not(.tabs):not(.dock):not(dialog){animation:in var(--t) var(--ease) both;animation-delay:calc(var(--n)*30ms)}
+.enter>.dock{animation:up var(--t) var(--ease) both}
 @keyframes in{from{opacity:0;transform:translate(var(--dx,0),10px)}}
 @keyframes up{from{opacity:0;transform:translateY(16px)}}
 @keyframes fade{from{opacity:0}}
-.swap{animation:fade .32s var(--ease)}
+.swap{animation:slide var(--t) var(--ease)}
 
 .tabs{isolation:isolate}
-.tabs .pill{position:absolute;z-index:-1;top:10px;left:8px;width:calc((100% - 16px)/3);height:30px;display:flex;justify-content:center;translate:calc(var(--i)*100%) 0;transition:translate .35s var(--ease)}
+.tabs .pill{position:absolute;z-index:-1;top:10px;left:8px;width:calc((100% - 16px)/3);height:30px;display:flex;justify-content:center;translate:calc(var(--i)*100%) 0;transition:translate var(--t) var(--ease)}
 .tabs .pill::before{content:"";width:56px;border-radius:15px;background:var(--brand-soft)}
 .tabs button{position:relative}
 
 .seg{position:relative;gap:0;padding:4px;border-radius:14px;background:var(--surface-2)}
-.seg i{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:10px;background:var(--surface);border:1px solid var(--brand);transition:translate .3s var(--ease)}
+.seg i{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:10px;background:var(--surface);border:1px solid var(--brand);transition:translate var(--t) var(--ease)}
 .seg[data-on="1"] i{translate:100% 0}
 .seg button,.seg [aria-pressed="true"]{position:relative;background:none;border-color:transparent;min-height:44px}
 
-.fold{display:grid;grid-template-rows:0fr;opacity:0;margin-top:-12px;transition:grid-template-rows .3s var(--ease),opacity .2s,margin .3s var(--ease)}
-.fold>p{overflow:hidden;min-height:0;padding-block:0;transition:padding .3s var(--ease)}
+.fold{display:grid;grid-template-rows:0fr;opacity:0;margin-top:-12px;transition:grid-template-rows var(--t) var(--ease),opacity var(--t),margin var(--t) var(--ease)}
+.fold>p{overflow:hidden;min-height:0;padding-block:0;transition:padding var(--t) var(--ease)}
 .fold.open{grid-template-rows:1fr;opacity:1;margin-top:0}
 .fold.open>p{padding-block:12px}
 
@@ -149,14 +150,14 @@ button:active{transform:scale(.96)}
 
 .goal{width:40px;height:40px}
 .goal circle{fill:none;stroke:var(--surface-2);stroke-width:4}
-.goal .val{stroke:var(--brand);stroke-linecap:round;stroke-dasharray:1;transform:rotate(-90deg);transform-origin:center;animation:draw .8s var(--ease) .2s backwards}
+.goal .val{stroke:var(--brand);stroke-linecap:round;stroke-dasharray:1;transform:rotate(-90deg);transform-origin:center;animation:draw var(--t) var(--ease) .1s backwards}
 .goal text{fill:var(--text);font-size:13px;font-weight:600;text-anchor:middle}
 @keyframes draw{from{stroke-dashoffset:1}}
 
-.sheet{position:fixed;inset:auto 0 0 0;width:100%;max-width:440px;margin:0 auto;max-height:92dvh;overflow:auto;border:0;border-radius:24px 24px 0 0;background:var(--surface);color:var(--text);padding:8px 20px calc(20px + env(safe-area-inset-bottom));animation:sheet .34s var(--ease);transition:translate .22s var(--ease)}
+.sheet{position:fixed;inset:auto 0 0 0;width:100%;max-width:440px;margin:0 auto;max-height:92dvh;overflow:auto;border:0;border-radius:24px 24px 0 0;background:var(--surface);color:var(--text);padding:8px 20px calc(20px + env(safe-area-inset-bottom));animation:sheet var(--t) var(--ease);transition:translate var(--t) var(--ease)}
 .sheet[open]{display:flex;flex-direction:column;gap:16px}
 .sheet>*{flex:none}
-.sheet::backdrop{background:rgb(0 0 0/.55);animation:fade .3s}
+.sheet::backdrop{background:rgb(0 0 0/.55);animation:fade var(--t)}
 .sheet.out{translate:0 105%!important}
 .sheet.out::backdrop{opacity:0;transition:opacity .2s}
 .grip{width:40px;height:4px;border-radius:2px;background:var(--border);align-self:center}
@@ -167,26 +168,39 @@ button:active{transform:scale(.96)}
 .dial>*{grid-area:1/1}
 .dial svg{width:100%;height:100%;transform:rotate(-90deg)}
 .dial circle{fill:none;stroke:var(--surface-2);stroke-width:7}
-.dial .val{stroke:var(--brand);stroke-linecap:round;stroke-dasharray:1;transition:stroke .3s}
+.dial .val{stroke:var(--brand);stroke-linecap:round;stroke-dasharray:1;transition:stroke var(--t)}
 .resting .dial .val{stroke:var(--accent)}
 .dial p{display:grid;justify-items:center}
 .dial b{display:block;font-size:56px;line-height:1.1;font-weight:600}
 .bar i{border-radius:3px}
 
 .tick{width:96px;height:96px;align-self:center;margin-top:24px;fill:none;stroke:var(--brand);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
-.tick circle,.tick path{stroke-dasharray:1;animation:draw .6s var(--ease) .1s backwards}
-.tick path{animation-delay:.55s;animation-duration:.4s}
+.tick circle,.tick path{stroke-dasharray:1;animation:draw var(--t) var(--ease) backwards}
+.tick path{animation-delay:.15s}
 
-.cal.from-right{animation:fromR .3s var(--ease)}
-.cal.from-left{animation:fromL .3s var(--ease)}
+.cal.from-right{animation:fromR var(--t) var(--ease)}
+.cal.from-left{animation:fromL var(--t) var(--ease)}
 @keyframes fromR{from{opacity:0;transform:translateX(24px)}}
 @keyframes fromL{from{opacity:0;transform:translateX(-24px)}}
 
 .chart rect{transform-box:fill-box;transform-origin:bottom}
-.enter .chart rect{animation:grow .6s var(--ease) both;animation-delay:calc(.15s + var(--n)*40ms)}
-.enter .chart polyline{stroke-dasharray:1;animation:draw .9s var(--ease) .3s backwards}
+.enter .chart rect{animation:grow var(--t) var(--ease) both;animation-delay:calc(var(--n)*20ms)}
+.enter .chart polyline{stroke-dasharray:1;animation:draw var(--t) var(--ease) .1s backwards}
 @keyframes grow{from{transform:scaleY(0)}}
 
+@keyframes slide{from{opacity:0;transform:translateX(12px)}}
+@keyframes pop{from{opacity:0;transform:scale(.4)}60%{transform:scale(1.2)}}
+.digit{display:inline-block;position:relative;overflow:hidden;vertical-align:top;white-space:pre}
+.digit>span{display:block}
+.digit>i{position:absolute;inset:0;font-style:normal;text-align:center}
+.sets{display:flex;gap:8px;justify-content:center}
+.sets[hidden]{display:none}
+.sets i{width:8px;height:8px;border-radius:4px;background:var(--surface-2);transition:background-color var(--t),width var(--t) var(--ease)}
+.sets i.on{width:20px;background:var(--text-muted)}
+.sets i.full{background:var(--today)}
+.week.full .done b{animation:pop var(--t) var(--ease) both;animation-delay:calc(.3s + var(--n)*.12s)}
+.confetti{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:50}
+.confetti i{position:absolute;left:-4px;top:0;width:8px;height:14px;border-radius:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{animation:none!important;transition:none!important}}
 
 /* vadba mora cela stati na zaslonu telefona */
@@ -250,7 +264,7 @@ h1{font-size:30px;letter-spacing:-.01em}
 .chart .col.on>rect{fill:var(--surface-2)}
 .chart .col:focus-visible>rect{stroke:var(--text);stroke-width:2}
 .chart .stack{transform-box:fill-box;transform-origin:bottom}
-.enter .chart .stack,.chart.regrow .stack{animation:grow .6s var(--ease) both;animation-delay:calc(.1s + var(--n)*35ms)}
+.enter .chart .stack,.chart.regrow .stack{animation:grow var(--t) var(--ease) both;animation-delay:calc(var(--n)*20ms)}
 .enter .chart .col>rect{animation:none}
 .strip{display:grid;grid-template-columns:repeat(3,1fr);padding:16px 0}
 .strip div{padding:0 16px;border-left:1px solid var(--border)}
@@ -265,3 +279,69 @@ h1{font-size:30px;letter-spacing:-.01em}
 .stats div{border-radius:16px}
 .key{display:flex;align-items:center;gap:6px;font-size:13px}
 .key i{width:16px;border-top:2px dashed var(--text-muted)}
+
+/* figura */
+.arrow,.trail{fill:none;stroke:var(--text);stroke-linecap:round;stroke-linejoin:round}
+.arrow{stroke-width:2.5;opacity:.85}
+.trail{stroke-width:2.5;opacity:.35}
+.mat{fill:var(--surface-2);opacity:.5}
+.thumb .arrow,.thumb .trail,.thumb .floor,.thumb .mat{display:none}
+
+/* postavitev: polne kartice brez obrob, večji naslovi */
+:root{--bg:#EFEFEC;--surface:#FFFFFF}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#09090B;--surface:#17181C;--surface-2:#26272E;--border:#2A2B32}}
+:root[data-theme="dark"]{--bg:#09090B;--surface:#17181C;--surface-2:#26272E;--border:#2A2B32}
+h1{font-size:34px;letter-spacing:-.02em}
+h2{font-size:22px;letter-spacing:-.01em}
+.card,.stats div{border:0}
+.card{border-radius:24px;padding:20px 16px}
+.card.group{padding:4px 16px}
+.hero{border-radius:28px;overflow:hidden;display:flex;flex-direction:column;background:#1B1C22}
+:root:not([data-theme="dark"]) .hero{color:#F2F2F3}
+.hero .title{padding:20px 20px 0}
+.hero .title h2{font-size:30px;line-height:1.15;color:#F2F2F3}
+.hero .title p{display:flex;align-items:center;margin-top:4px;color:#A4A6B0}
+.hero .stage{background:none}
+.hero #caption{padding:0 20px 16px}
+.hero dl{padding-inline:20px}
+.hero .primary{margin:4px 16px 16px;min-height:56px;border:0;border-radius:16px;background:#F2F2F3;color:#111216;font-size:18px;font-weight:600}
+.rings{display:flex;align-items:center;gap:24px}
+.rings svg{width:132px;height:132px;flex:none}
+.rings circle{fill:none;stroke:var(--k);stroke-width:11}
+.rings .track{opacity:.2}
+.rings .val{stroke-linecap:round;stroke-dasharray:1;transform:rotate(-90deg);transform-origin:center;animation:draw var(--t) var(--ease) .1s backwards}
+.rings dl{display:grid;gap:8px;flex:1}
+.rings dt{font-size:13px;color:var(--text-muted)}
+.rings dd{font-size:24px;font-weight:600;line-height:1.2;color:var(--k)}
+.rings dd small{font-size:15px;font-weight:500;color:var(--text-muted)}
+
+/* okrogli gumbi z ikonami */
+.ib{display:grid;place-items:center;flex:none;width:48px;height:48px;min-height:0;padding:0;border:0;border-radius:50%;background:var(--surface-2);color:var(--text)}
+.ib:active{transform:scale(.9)}
+.ib .ic{width:22px;height:22px}
+.ib.mid{width:60px;height:60px}
+.ib.mid .ic{width:26px;height:26px}
+.ib.big{width:80px;height:80px;background:var(--brand);color:var(--on-brand)}
+.ib.big .ic{width:34px;height:34px}
+.ib .solid{fill:currentColor}
+.ib#snd[aria-pressed="false"]{color:var(--text-muted)}
+.controls{display:flex;justify-content:center;align-items:center;gap:28px}
+
+/* zaslon vadbe */
+main.playing{gap:12px;text-align:center}
+.total{display:grid;justify-items:center;line-height:1.15}
+.total b{font-size:28px;font-weight:600}
+.total>span{font-size:13px}
+.segments{display:flex;gap:3px;height:6px}
+.segments span{flex-basis:0;min-width:4px;background:var(--surface-2);border-radius:3px;overflow:hidden}
+.segments i{display:block;height:100%;background:var(--today);transform:scaleX(0);transform-origin:left}
+.playing .stage{border-radius:24px}
+.playing .stage svg{max-height:30vh}
+.what{display:grid;gap:2px}
+.what h2{font-size:24px}
+.what #nr{font-size:13px}
+.what #cue{font-size:14px;max-width:34ch;justify-self:center}
+.playing .timer{gap:6px}
+.playing .dial{width:136px;height:136px}
+.next-up{font-size:13px}
+.hero .again{border:0;background:none;color:#A4A6B0;margin:-12px 16px 8px;min-height:40px;text-decoration:underline;text-underline-offset:4px}
