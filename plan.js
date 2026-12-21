@@ -42,6 +42,25 @@
   };
   const FILL = ['dihanje', 'otrok', 'upogibalke', 'prsni', 'meca', 'zadnja_raz'];
 
+  // Oprema: katere vaje jo potrebujejo in s čim jih nadomestim, če je nimaš.
+  const GEAR = {
+    elastika: ['spanski', 'bocni_hoja', 'everzija', 'zunanja', 'notranja', 'rot_90', 'razteg_elastike', 'obraz', 'pallof', 'skoljka'],
+    uteži: ['pocep_utez', 'lastovka_utez', 'mrtvi', 'veslanje', 'potisk_nad', 'dvig_scap'],
+    stopnica: ['stopnica_gor', 'stopnica_dol'],
+    'stol ali klop': ['pocep_stol', 'bolgarski', 'nordijski', 'kopenhagen', 'everzija'],
+    žoga: ['zoga_stena'],
+  };
+  const INSTEAD = {
+    spanski: ['stena', 'pocep_tempo'], bocni_hoja: ['odmik_leze', 'primikalke'], everzija: ['kratko_stopalo', 'ravnotezje'],
+    zunanja: ['yt', 'skleca_plus', 'angeli'], notranja: ['skleca_plus', 'angeli', 'yt'], rot_90: ['angeli', 'yt', 'skleca_plus'],
+    razteg_elastike: ['yt', 'angeli', 'skleca_plus'], obraz: ['yt', 'angeli', 'skleca_plus'], pallof: ['deska', 'ptica', 'stranska'],
+    skoljka: ['odmik_leze', 'primikalke'], pocep_utez: ['pocep_tempo', 'stena'], lastovka_utez: ['lastovka', 'most'],
+    mrtvi: ['lastovka', 'most'], veslanje: ['yt', 'skleca_plus'], potisk_nad: ['skleca_kolena', 'skleca_plus'], dvig_scap: ['angeli', 'yt'],
+    stopnica_gor: ['izpad_nazaj', 'pocep_tempo'], stopnica_dol: ['izpad_nazaj', 'pocep_tempo'], pocep_stol: ['pocep_tempo', 'stena'],
+    bolgarski: ['izpad_nazaj', 'pocep_tempo'], nordijski: ['zadnja_peta', 'most_ena'], kopenhagen: ['primikalke', 'stranska'],
+    zoga_stena: ['ravnotezje_oci', 'zvezda'],
+  };
+
   function position(start, date) {
     const monday = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
     const week = Math.max(0, Math.round((monday(date) - monday(start)) / 6048e5));
@@ -75,7 +94,11 @@
     let ids = plan.blocks[pos.block].map(slot => Array.isArray(slot) ? slot[pos.week % 2] : slot);
     const pains = check.pain || [];
     const hurts = id => EX[id].areas.some(a => pains.includes(a));
-    const spare = [...new Set(pains.flatMap(p => SAFE[p] || []))].filter(id => !hurts(id));
+    const missing = check.missing || [];
+    const lacks = id => missing.some(g => GEAR[g] && GEAR[g].includes(id));
+    ids = ids.map((id, n) => lacks(id) ? (INSTEAD[id] || []).find(s => !lacks(s) && !hurts(s) && !ids.includes(s)) || (hurts(id) ? id : null) : id);
+    ids = [...new Set(ids.filter(Boolean))];
+    const spare = [...new Set(pains.flatMap(p => SAFE[p] || []))].filter(id => !hurts(id) && !lacks(id));
     ids = ids.map(id => {
       if (!hurts(id)) return id;
       const sub = spare.find(s => !ids.includes(s));
@@ -107,5 +130,5 @@
     return { title: plan.title, sub: plan.sub, items, seconds: total(items) };
   }
 
-  window.Plan = { DAYS, build, position, stepsFor, itemSec, repSec, MIN, MAX };
+  window.Plan = { DAYS, GEAR, build, position, stepsFor, itemSec, repSec, MIN, MAX };
 })();

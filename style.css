@@ -345,3 +345,4 @@ main.playing{gap:12px;text-align:center}
 .playing .dial{width:136px;height:136px}
 .next-up{font-size:13px}
 .hero .again{border:0;background:none;color:#A4A6B0;margin:-12px 16px 8px;min-height:40px;text-decoration:underline;text-underline-offset:4px}
+.hint{font-size:13px;margin-top:-4px}

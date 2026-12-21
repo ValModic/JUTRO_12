@@ -40,7 +40,7 @@
   let month = null, picked = null;
   const today = () => new Date();
   const dayNo = () => chosenDay ?? today().getDay();
-  const sessionFor = (date, day, chk) => Plan.build(day, Plan.position(fromIso(state.start), date), state.level, chk);
+  const sessionFor = (date, day, chk) => Plan.build(day, Plan.position(fromIso(state.start), date), state.level, { ...chk, missing: state.missing || [] });
   const current = () => sessionFor(today(), dayNo(), check);
   const addDays = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; };
   const monday = d => addDays(d, -((d.getDay() + 6) % 7));
@@ -245,6 +245,8 @@
       ${isDone ? '<p class="note">Današnja vadba je opravljena.</p>' : ''}
       <section><h2>Kako si danes?</h2><div class="seg" data-on="${+check.tired}"><i></i><button data-tired="0">Dobro</button><button data-tired="1">Utrujen</button></div>
         <h2>Te kaj boli?</h2><div class="chips"><button data-pain="">Nič</button>${PAINS.map(p => `<button data-pain="${p}">${cap(p)}</button>`).join('')}</div>
+        <h2>Ti kaj manjka?</h2><div class="chips">${Object.keys(Plan.GEAR).map(g => `<button data-gear="${g}">${cap(g)}</button>`).join('')}</div>
+        <p class="muted hint">Vaje, ki to potrebujejo, zamenjam. Izbiro si zapomnim.</p>
         <div class="fold" id="warn"><p class="note">Vaje za boleči del sem zamenjal z lažjimi. Ob hudi bolečini, oteklini ali če ne moreš stopiti na nogo ne vadi in pojdi k zdravniku.</p></div></section>
       <section><h2>Vaje</h2><div id="list" class="card group"></div></section>`, true);
 
@@ -260,6 +262,7 @@
       app.querySelectorAll('[data-tired]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.tired === '1') === check.tired));
       app.querySelector('.seg').dataset.on = +check.tired;
       app.querySelectorAll('[data-pain]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pain ? check.pain.includes(b.dataset.pain) : !check.pain.length));
+      app.querySelectorAll('[data-gear]').forEach(b => b.setAttribute('aria-pressed', !!state.missing?.includes(b.dataset.gear)));
       app.querySelector('#warn').classList.toggle('open', !!check.pain.length);
       roll(app.querySelector('#dur'), clock(s.seconds));
       roll(app.querySelector('#cnt'), s.items.length);
@@ -269,6 +272,11 @@
       on('[data-n]', b => preview(s.items[+b.dataset.n]));
       feature();
     }
+    on('[data-gear]', b => {
+      const g = b.dataset.gear, have = state.missing || []; buzz(8);
+      state.missing = have.includes(g) ? have.filter(x => x !== g) : have.concat(g);
+      save(); update(true);
+    });
     on('[data-tired]', b => { buzz(8); check.tired = b.dataset.tired === '1'; update(true); });
     on('[data-pain]', b => {
       const p = b.dataset.pain; buzz(8);
@@ -445,7 +453,7 @@
         if (!r || typeof r.log !== 'object' || !/^\d{4}-\d\d-\d\d$/.test(r.start)) throw 0;
         const log = {};
         for (const [k, v] of Object.entries(r.log)) if (/^\d{4}-\d\d-\d\d$/.test(k)) log[k] = { min: Number(v.min) || 0, day: String(v.day || '').replace(/[<>&"]/g, ''), tired: !!v.tired, pain: PAINS.filter(p => v.pain?.includes(p)), feel: Number(v.feel), items: (v.items || []).filter(i => EX[i.id]).map(i => ({ id: i.id, sets: Number(i.sets), n: Number(i.n) })) };
-        state = { start: r.start < state.start ? r.start : state.start, level: Number(r.level) || 0, log: Object.assign(log, state.log), tests: state.tests.length >= (r.tests || []).length ? state.tests : r.tests.map(t => ({ date: /^\d{4}-\d\d-\d\d$/.test(t.date) ? t.date : iso(today()), bl: Number(t.bl), br: Number(t.br), cl: Number(t.cl), cr: Number(t.cr) })) };
+        state = { missing: Object.keys(Plan.GEAR).filter(g => (state.missing || r.missing || []).includes(g)), start: r.start < state.start ? r.start : state.start, level: Number(r.level) || 0, log: Object.assign(log, state.log), tests: state.tests.length >= (r.tests || []).length ? state.tests : r.tests.map(t => ({ date: /^\d{4}-\d\d-\d\d$/.test(t.date) ? t.date : iso(today()), bl: Number(t.bl), br: Number(t.br), cl: Number(t.cl), cr: Number(t.cr) })) };
         save(); progressView(); msg('Obnovljeno.');
       } catch (e) { msg('To ni veljavna kopija. Prilepi celotno kopirano besedilo.'); }
     });
