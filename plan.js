@@ -7,33 +7,36 @@
   // napornejše vaje in skoki dobijo daljšo pavzo, da zadnje ponovitve ostanejo čiste
   const LONG_REST = { nordijski: 30, bolgarski: 30, kopenhagen: 30, pristanek: 30, poskoki: 30 };
 
-  // Mesto v vadbi: seznam po sklopih (3 sklopi po 4 tedne). Vsako mesto = [sodi teden, lihi teden].
+  // Mesto v vadbi: seznam po sklopih (3 sklopi po 4 tedne). Mesto z več vajami se menja iz tedna v teden.
+  // Vrstni red: ogrevanje, skoki (dokler si svež), glavne vaje za moč, pomožne, trup, razteg.
   const DAYS = {
     1: { title: 'Moč nog', sub: 'koleno, kolk, gleženj', blocks: [
-      ['korakanje', 'gleznji', ['most', 'zadnja_peta'], ['pocep_stol', 'stena'], ['izpad_nazaj', 'stopnica_gor'], 'prsti', ['skoljka', 'odmik_leze'], 'deska', 'zadnja_raz'],
-      ['korakanje', 'kroz_boki', ['most_ena', 'zadnja_peta'], ['pocep_tempo', 'spanski'], ['stopnica_dol', 'izpad_nazaj'], 'prsti_ena', 'nordijski', 'kopenhagen', 'upogibalke'],
-      ['korakanje', 'svetovni', ['mrtvi', 'most_ena'], ['bolgarski', 'pocep_utez'], 'nordijski', 'prsti_ena', 'kopenhagen', ['pristanek', 'poskoki'], 'zadnja_raz']] },
+      ['korakanje', 'gleznji', ['zadnja_peta', 'most_ena'], ['pocep_stol', 'stena'], ['izpad_nazaj', 'stopnica_gor', 'izpad_vstran'], ['prsti', 'soleus_sede'], ['skoljka', 'odmik_leze'], 'primikalke', ['deska', 'curl_up', 'hollow'], ['zadnja_raz', 'kvadriceps_raz']],
+      ['korakanje', 'kroz_boki', ['most_ena', 'zadnja_peta'], ['pocep_tempo', 'spanski'], ['stopnica_dol', 'izpad_vstran'], ['prsti_ena', 'soleus_sede'], 'nordijski', 'kopenhagen', ['upogibalke', 'kvadriceps_raz']],
+      ['korakanje', 'svetovni', ['pristanek', 'poskoki', 'poskoki_ena'], ['bolgarski', 'pocep_utez', 'pocep_ena'], ['mrtvi', 'most_ena'], 'nordijski', 'prsti_ena', 'kopenhagen', 'zadnja_raz']] },
     2: { title: 'Rama in trup', sub: 'pred treningom, lahko', blocks: [
-      ['krozenje', 'angeli', 'zunanja', 'yt', 'skleca_plus', ['stranska', 'deska'], 'dead_bug', 'dihanje'],
-      ['krozenje', 'prsni', 'zunanja', 'obraz', ['razteg_elastike', 'veslanje'], 'stranska', 'pallof', 'dihanje'],
-      ['krozenje', 'angeli', 'rot_90', ['dvig_scap', 'potisk_nad'], ['obraz', 'skleca_kolena'], 'stranska_noga', 'medved', 'dihanje']] },
+      ['krozenje', 'angeli', 'zunanja', ['yt', 'w_leze'], ['skleca_plus', 'skleca_stena'], ['stranska', 'deska', 'stranska_kolena'], ['dead_bug', 'curl_up'], 'dihanje'],
+      ['krozenje', 'prsni', 'zunanja', ['obraz', 'poteg_dol'], ['veslanje', 'veslanje_elastika', 'razteg_elastike'], ['stranska', 'hollow'], ['pallof', 'dotik_ramen'], 'dihanje'],
+      ['krozenje', 'angeli', 'rot_90', ['dvig_scap', 'potisk_nad'], 'obraz', ['skleca_kolena', 'skleca'], ['stranska_noga', 'superman'], ['medved', 'nosenje'], 'dihanje']] },
     3: { title: 'Gleženj in ravnotežje', sub: 'stopalo, stabilnost', blocks: [
-      ['korakanje', 'gleznji', 'kratko_stopalo', 'ravnotezje', 'everzija', ['pete', 'soleus'], 'skoljka', 'meca'],
+      ['korakanje', 'gleznji', 'kratko_stopalo', 'ravnotezje', 'everzija', ['pete', 'soleus', 'soleus_sede'], 'skoljka', 'meca'],
       ['korakanje', 'gleznji', 'soleus', 'zvezda', ['ravnotezje_oci', 'everzija'], 'pete', ['odmik_leze', 'bocni_hoja'], 'meca'],
-      ['korakanje', 'kroz_boki', 'prsti_ena', 'zoga_stena', 'zvezda', 'ravnotezje_oci', ['pristanek', 'poskoki'], 'meca']] },
+      ['korakanje', 'kroz_boki', ['pristanek', 'poskoki', 'poskoki_ena'], 'prsti_ena', 'zoga_stena', 'zvezda', 'ravnotezje_oci', 'meca']] },
     4: { title: 'Koleno in kolk', sub: 'zadržki, brez utrujanja', blocks: [
-      ['macka', 'gleznji', 'stena', 'most', 'skoljka', ['ravnotezje', 'primikalke'], 'ptica', 'upogibalke'],
-      ['macka', 'kroz_boki', 'spanski', ['most_ena', 'primikalke'], 'bocni_hoja', 'lastovka', 'ptica', 'upogibalke'],
-      ['korakanje', 'svetovni', 'spanski', 'lastovka_utez', 'bocni_hoja', ['zvezda', 'primikalke'], 'medved', 'zadnja_raz']] },
+      ['macka', 'gleznji', 'stena', 'most', 'skoljka', ['ravnotezje', 'primikalke'], ['ptica', 'superman'], ['upogibalke', 'kvadriceps_raz']],
+      ['macka', 'kroz_boki', 'spanski', ['most_ena', 'primikalke'], 'bocni_hoja', 'lastovka', ['ptica', 'stranska_kolena'], 'upogibalke'],
+      ['korakanje', 'svetovni', 'spanski', 'lastovka_utez', 'bocni_hoja', ['zvezda', 'primikalke', 'izpad_vstran'], ['medved', 'nosenje'], 'zadnja_raz']] },
     5: { title: 'Mehka rama', sub: 'zelo lahko pred treningom', blocks: [
-      ['krozenje', 'macka', 'angeli', ['zunanja', 'notranja'], 'razteg_elastike', 'ptica', 'prsni', 'spalec', 'dihanje'],
-      ['krozenje', 'macka', 'prsni', ['notranja', 'zunanja'], 'obraz', 'dead_bug', 'yt', 'spalec', 'dihanje'],
-      ['krozenje', 'svetovni', 'angeli', ['rot_90', 'notranja'], 'dvig_scap', 'pallof', 'prsni', 'spalec', 'dihanje']] },
+      ['krozenje', 'macka', 'angeli', ['zunanja', 'notranja'], ['razteg_elastike', 'veslanje_elastika'], 'ptica', 'prsni', 'spalec', 'dihanje'],
+      ['krozenje', 'macka', 'prsni', ['notranja', 'zunanja'], ['obraz', 'poteg_dol'], 'dead_bug', ['yt', 'w_leze'], 'spalec', 'dihanje'],
+      ['krozenje', 'svetovni', 'angeli', ['rot_90', 'notranja'], ['dvig_scap', 'skleca_stena'], 'pallof', 'prsni', 'spalec', 'dihanje']] },
     6: { title: 'Regeneracija', sub: 'po želji', blocks: [
       ['macka', 'prsni', 'upogibalke', 'zadnja_raz', 'meca', 'most', 'angeli', 'otrok', 'dihanje'],
-      ['macka', 'svetovni', 'upogibalke', 'zadnja_raz', 'spalec', 'ptica', 'meca', 'otrok', 'dihanje'],
-      ['macka', 'svetovni', 'kroz_boki', 'upogibalke', 'prsni', 'dead_bug', 'meca', 'otrok', 'dihanje']] },
+      ['macka', 'svetovni', 'upogibalke', ['zadnja_raz', 'kvadriceps_raz'], 'spalec', 'ptica', 'meca', 'otrok', 'dihanje'],
+      ['macka', 'svetovni', 'kroz_boki', ['upogibalke', 'kvadriceps_raz'], 'prsni', 'dead_bug', 'meca', 'otrok', 'dihanje']] },
   };
+  // glavne vaje: ko je vadbe preveč, se najprej skrajša vse drugo, te obdržijo serije
+  const KEY = new Set(['zadnja_peta', 'prsti', 'soleus_sede', 'primikalke', 'pocep_stol', 'pocep_tempo', 'pocep_utez', 'pocep_ena', 'bolgarski', 'izpad_nazaj', 'izpad_vstran', 'stopnica_gor', 'stopnica_dol', 'stena', 'spanski', 'mrtvi', 'most_ena', 'lastovka', 'lastovka_utez', 'nordijski', 'kopenhagen', 'prsti_ena', 'zunanja', 'rot_90', 'obraz', 'veslanje', 'veslanje_elastika', 'yt', 'w_leze', 'ravnotezje', 'ravnotezje_oci', 'zvezda']);
 
   // Zamenjave, ko nekaj boli.
   const SAFE = {
@@ -46,13 +49,14 @@
 
   // Oprema: katere vaje jo potrebujejo in s čim jih nadomestim, če je nimaš.
   const GEAR = {
-    elastika: ['spanski', 'bocni_hoja', 'everzija', 'zunanja', 'notranja', 'rot_90', 'razteg_elastike', 'obraz', 'pallof', 'skoljka'],
-    uteži: ['pocep_utez', 'lastovka_utez', 'mrtvi', 'veslanje', 'potisk_nad', 'dvig_scap'],
+    elastika: ['veslanje_elastika', 'poteg_dol', 'spanski', 'bocni_hoja', 'everzija', 'zunanja', 'notranja', 'rot_90', 'razteg_elastike', 'obraz', 'pallof', 'skoljka'],
+    uteži: ['soleus_sede', 'nosenje', 'pocep_utez', 'lastovka_utez', 'mrtvi', 'veslanje', 'potisk_nad', 'dvig_scap'],
     stopnica: ['stopnica_gor', 'stopnica_dol'],
-    'stol ali klop': ['pocep_stol', 'bolgarski', 'nordijski', 'kopenhagen', 'everzija'],
+    'stol ali klop': ['soleus_sede', 'pocep_ena', 'pocep_stol', 'bolgarski', 'nordijski', 'kopenhagen', 'everzija'],
     žoga: ['zoga_stena'],
   };
   const INSTEAD = {
+    soleus_sede: ['soleus', 'prsti'], nosenje: ['medved', 'deska'], veslanje_elastika: ['w_leze', 'yt'], poteg_dol: ['w_leze', 'yt'], pocep_ena: ['pocep_tempo', 'izpad_nazaj'],
     spanski: ['stena', 'pocep_tempo'], bocni_hoja: ['odmik_leze', 'primikalke'], everzija: ['kratko_stopalo', 'ravnotezje'],
     zunanja: ['yt', 'skleca_plus', 'angeli'], notranja: ['skleca_plus', 'angeli', 'yt'], rot_90: ['angeli', 'yt', 'skleca_plus'],
     razteg_elastike: ['yt', 'angeli', 'skleca_plus'], obraz: ['yt', 'angeli', 'skleca_plus'], pallof: ['deska', 'ptica', 'stranska'],
@@ -80,7 +84,7 @@
     const ex = EX[item.id], out = [{ type: 'intro', sec: INTRO }];
     const work = ex.kind === 'reps' ? item.n * repSec(ex) : item.n;
     for (let s = 0; s < item.sets; s++) {
-      if (s) out.push({ type: 'rest', sec: LONG_REST[item.id] || REST });
+      if (s) out.push({ type: 'rest', sec: Math.round((LONG_REST[item.id] || REST) * window.Plan.rest / 5) * 5 });
       for (let side = 0; side < ex.sides; side++) {
         if (side) out.push({ type: 'switch', sec: SWITCH });
         out.push({ type: 'work', sec: work, set: s, side });
@@ -91,14 +95,24 @@
   const itemSec = item => stepsFor(item).reduce((a, s) => a + s.sec, 0);
   const total = items => items.reduce((a, i) => a + itemSec(i), 0);
 
+  // zamenjava za vajo, ki je ne maraš: najprej sorodna, potem isto mesto v drugih sklopih, nato podobne iz istega dne
+  function similar(day, id) {
+    const slots = DAYS[day].blocks, at = slots.map(b => b.findIndex(s => [].concat(s).includes(id))).find(n => n >= 0);
+    const same = slots.flatMap(b => [].concat(b[at] || []));
+    const near = slots.flat(2).filter(o => EX[o].hl.some(h => EX[id].hl.includes(h)) && EX[o].areas.some(a => EX[id].areas.includes(a)));
+    return [...(INSTEAD[id] || []), ...same, ...near, ...slots.flat(2)];
+  }
+
   function build(day, pos, level, check) {
     const plan = DAYS[day];
-    let ids = plan.blocks[pos.block].map(slot => Array.isArray(slot) ? slot[pos.week % 2] : slot);
+    let ids = plan.blocks[pos.block].map(slot => Array.isArray(slot) ? slot[pos.week % slot.length] : slot);
     const pains = check.pain || [];
     const hurts = id => EX[id].areas.some(a => pains.includes(a));
     const missing = check.missing || [];
-    const lacks = id => missing.some(g => GEAR[g] && GEAR[g].includes(id));
-    ids = ids.map((id, n) => lacks(id) ? (INSTEAD[id] || []).find(s => !lacks(s) && !hurts(s) && !ids.includes(s)) || (hurts(id) ? id : null) : id);
+    const disliked = check.disliked || [];
+    const without = id => missing.some(g => GEAR[g] && GEAR[g].includes(id));
+    const lacks = id => without(id) || disliked.includes(id); // te vaje ne pridejo v plan
+    ids = ids.map(id => lacks(id) ? (disliked.includes(id) ? similar(day, id) : INSTEAD[id] || []).find(s => !lacks(s) && !hurts(s) && !ids.includes(s)) || (hurts(id) ? id : null) : id);
     ids = [...new Set(ids.filter(Boolean))];
     const spare = [...new Set(pains.flatMap(p => SAFE[p] || []))].filter(id => !hurts(id) && !lacks(id));
     ids = ids.map(id => {
@@ -108,14 +122,22 @@
       return sub || null;
     }).filter(Boolean);
 
+    // če jih je po izločanju premalo, dopolni z drugimi vajami istega dne
+    if (disliked.length) for (const o of plan.blocks.flat(2)) if (ids.length < 6 && !lacks(o) && !hurts(o) && !ids.includes(o)) ids.push(o);
     const items = [...new Set(ids)].map(id => ({ id, sets: EX[id].sets, n: dose(EX[id], pos.inBlock, level) }));
     if (check.tired) items.forEach(i => { if (i.sets > 2) i.sets = 2; else if (i.sets === 2 && EX[i.id].sides === 2) i.sets = 1; });
 
-    // Predolgo: odvzemi serijo najdaljši vaji, nato skrajšaj najdaljšo.
+    // Predolgo: najprej serije pomožnih vaj, nato kakšna pomožna vaja v celoti, šele potem serije glavnih.
+    const longest = list => list.sort((a, b) => itemSec(b) - itemSec(a))[0];
     while (total(items) > MAX) {
-      const multi = items.filter(i => i.sets > 1).sort((a, b) => itemSec(b) - itemSec(a))[0];
-      if (multi) { multi.sets--; continue; }
-      const long = items.slice().sort((a, b) => itemSec(b) - itemSec(a))[0];
+      const extra = longest(items.filter(i => i.sets > 1 && !KEY.has(i.id)));
+      if (extra) { extra.sets--; continue; }
+      // ogrevanje (prvi dve) in zaključni razteg ostaneta
+      const spare = items.filter((i, n) => n > 1 && n < items.length - 1 && !KEY.has(i.id)).pop();
+      if (spare && items.length > 7) { items.splice(items.indexOf(spare), 1); continue; }
+      const main = longest(items.filter(i => i.sets > 1));
+      if (main) { main.sets--; continue; }
+      const long = longest(items.slice());
       if (long.n <= 3) break;
       long.n = Math.floor(long.n * .85);
     }
@@ -124,13 +146,14 @@
     while (total(items) < MIN && guard++ < 40) {
       const one = !check.tired && items.find(i => i.sets === 1 && EX[i.id].sets > 1 && total(items) + itemSec(i) < MAX);
       if (one) { one.sets = 2; continue; }
-      const id = FILL.find(f => !items.some(i => i.id === f) && !hurts(f));
+      const id = FILL.find(f => !items.some(i => i.id === f) && !hurts(f) && !lacks(f));
       if (id) { items.push({ id, sets: 1, n: dose(EX[id], 0, 0) }); continue; }
       const grow = items.slice().sort((a, b) => itemSec(a) - itemSec(b))[0];
+      if (!grow) break;
       grow.n += EX[grow.id].kind === 'reps' ? 2 : 10;
     }
     return { title: plan.title, sub: plan.sub, items, seconds: total(items) };
   }
 
-  window.Plan = { DAYS, GEAR, build, position, stepsFor, itemSec, repSec, MIN, MAX };
+  window.Plan = { rest: 1, DAYS, GEAR, build, position, stepsFor, itemSec, repSec, MIN, MAX };
 })();

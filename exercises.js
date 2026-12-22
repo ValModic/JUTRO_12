@@ -185,5 +185,72 @@
   set('spalec', Object.assign({ A: side([90, 176], [60, 112]), B: side([90, 20], [60, 70]), arrow: ['handN'] }, above));
   for (const id of ['most', 'most_ena', 'zadnja_peta', 'skoljka', 'odmik_leze', 'dead_bug', 'dihanje', 'otrok', 'deska', 'stranska', 'stranska_noga', 'kopenhagen', 'skleca_kolena', 'skleca_plus', 'macka', 'ptica', 'medved']) set(id, { mat: true });
 
+  /* vmesne poze: najprej gredo boki nazaj, stopalo se pri koraku dvigne od tal */
+  const via = (id, M) => set(id, { M });
+  via('pocep_stol', P(159, [36, -17, 90], [62, 52]));
+  via('pocep_tempo', P(155, [45, -24, 90], [62, 52]));
+  via('pocep_utez', P(163, [41, -23, 90], [40, 156]));
+  via('mrtvi', P(140, [12, -12, 90], [0, 0]));
+  via('lastovka', P(141, [15, -10, 90], [1, 3], [-34, -52, 25]));
+  via('lastovka_utez', P(141, [15, -10, 90], [1, 3], [-34, -52, 25]));
+  via('izpad_nazaj', P(173, [30, -14, 90], [4, 10], [-28, -62, 35]));
+  via('stopnica_gor', P(163, [44, -13, 90], [4, 10], [14, -10, 55]));
+  via('pristanek', P(170, [14, -6, 60], [55, 85], [20, -30, 50]));
+
+  via('zvezda', P(168, [30, -18, 90], [65, 80], [4, -34, 45]));
+  // druga roka gre v deski gor, ne skozi tla
+  for (const id of ['stranska', 'stranska_noga']) set(id, { B: pose(id, 'B', { aF: [-180, -180] }) });
+
+  /* razširjen nabor */
+  // roka, ki seže do točke (stena ali tla): kota nadlakti in podlakti iz razdalje ramena do točke
+  const reach = (p, anchor, tx, ty, bend) => {
+    const at = (q, a, l) => [q[0] + Math.sin(a * Math.PI / 180) * l, q[1] + Math.cos(a * Math.PI / 180) * l];
+    const ankle = at(at([0, 0], p.lN[0], 46), p.lN[1], 44), end = anchor[0] === 'toeN' ? at(ankle, p.lN[2], 15) : ankle;
+    const sh = at([anchor[1] - end[0], anchor[2] - end[1]], p.t, 58);
+    const dx = tx - sh[0], dy = ty - sh[1], d = Math.min(61.9, Math.hypot(dx, dy)), dir = Math.atan2(dx, dy) * 180 / Math.PI;
+    const a = Math.acos((32 * 32 + d * d - 30 * 30) / (64 * d)) * 180 / Math.PI, up = dir + bend * a;
+    const elbow = at(sh, up, 32);
+    p.aN = p.aF = [up, Math.atan2(tx - elbow[0], ty - elbow[1]) * 180 / Math.PI];
+    return p;
+  };
+
+  ex('izpad_vstran', 'Izpadni korak vstran', 'Dolg korak vstran, boke potisni nazaj, druga noga ostane iztegnjena.', reps(8, 2, [2, .5, 1.5, 0], {
+    view: 'front', sides: 2, anchor: ['ankF', 122, 218], A: P(180, [12, 6, 70], [30, -60], [-12, -6, -70], [-30, 60]), B: P(180, [60, 0, 75], [30, -60], [-40, -40, -70], [-30, 60]), M: P(180, [40, -8, 75], [30, -60], [-24, -20, -70], [-30, 60]), areas: ['koleno'], hl: ['legN', 'legF'] }));
+  like('pocep_ena', 'pocep_stol', 'Počep na eni nogi na stol', 'Druga noga je pred tabo. Počasi sedi in vstani po eni nogi.', { reps: 5, sides: 2, tempo: [3, .5, 1.5, 0],
+    A: P(180, S, ARM, [25, 15, 100]), B: P(146, [80, -22, 90], HIPS, [72, 62, 130]), M: P(158, [38, -18, 90], [62, 52], [55, 42, 120]), hl: ['legN'] });
+  ex('soleus_sede', 'Dvigi na prste sede z utežjo', 'Utež na kolenu, peto dvigni visoko in počasi spusti.', reps(12, 2, [1.5, 1, 2, 0], {
+    sides: 2, A: P(178, [90, 0, 90], [30, 70]), B: P(178, [96, 8, 45], [30, 70]), anchor: ['toeN', 185, 221], props: [['bench', 92, 184, 54], ['db', 'kneeN']], areas: ['gleženj'], hl: ['legN'] }));
+  like('poskoki_ena', 'poskoki', 'Poskoki na eni nogi', 'Majhni, tihi odrivi. Gleženj, koleno in kolk ostanejo v liniji.', { sec: 12, sides: 2,
+    A: P(178, [10, -8, 90], [20, 80], [10, -80, 0]), B: P(180, [0, 0, 45], [30, 90], [10, -80, 0]), hl: ['legN'] });
+
+  const wallA = ['ankN', 150, 221];
+  ex('skleca_stena', 'Skleca ob steni', 'Telo v ravni črti, prsi proti steni, lopatici mirno nazaj.', reps(12, 2, [2, .5, 1.5, 0], {
+    anchor: wallA, A: reach(P(168, [-12, -12, 90], ARM), wallA, 226, 112, -1), B: reach(P(155, [-25, -25, 90], ARM), wallA, 226, 112, -1), props: [['wall', 229]], areas: ['rama'], hl: ['armN', 'torso'] }));
+  const toes = ['toeN', 80, 222];
+  ex('skleca', 'Skleca', 'Trebuh in zadnjica napeta, komolci rahlo ob telesu.', reps(6, 2, [2, .5, 1.5, 0], {
+    anchor: toes, A: reach(P(108, [-72, -72, 0], ARM), toes, 214, 222, -1), B: reach(P(96, [-84, -84, 0], ARM), toes, 214, 222, -1), areas: ['rama'], hl: ['armN', 'torso'] }));
+  like('dotik_ramen', 'skleca_plus', 'Opora z dotikom ramen', 'V opori se z dlanjo dotakni nasprotne rame. Boki mirujejo.', { kind: 'reps', reps: 10, tempo: [1, .5, 1, .3],
+    anchor: ['handF', 214, 222], A: P(108, [-70, -70, 0], [0, 0]), B: P(108, [-70, -70, 0], [35, 215], [-70, -70, 0], [0, 0]), arrow: ['handN'], areas: ['rama', 'križ'], hl: ['torso', 'armN'] });
+
+  ex('superman', 'Dvig rok in nog na trebuhu', 'Hkrati rahlo dvigni roke in noge. Pogled v tla.', reps(8, 2, [1.5, 1.5, 1.5, .5], {
+    A: P(91, [-90, -90, -90], [90, 90]), B: P(103, [-102, -102, -100], [108, 108]), anchor: ['hip', 140, 217], areas: ['križ'], hl: ['torso', 'armN', 'legN'], mat: true }));
+  ex('w_leze', 'W na trebuhu', 'Iz Y povleci komolce proti bokom v črko W in stisni lopatici.', reps(8, 2, [1.5, 1.5, 1.5, .5], {
+    view: 'top', anchor: ['hip', 160, 150], A: top(180, [8, 4, 20], [150, 160], [-150, -160]), B: top(180, [8, 4, 20], [65, 160], [-65, -160]), areas: ['rama'], hl: ['armN', 'armF'], arrow: ['handN', 'handF'] }));
+  ex('veslanje_elastika', 'Veslanje z elastiko', 'Elastika pred tabo. Komolce potegni ob telesu nazaj.', reps(12, 2, [1.5, 1, 2, 0], {
+    A: P(180, [8, -4, 90], [90, 90]), B: P(180, [8, -4, 90], [-40, 90]), props: [['band', 'handN', 268, 110]], areas: ['rama'], hl: ['armN', 'armF'] }));
+  ex('poteg_dol', 'Poteg elastike navzdol', 'Iztegnjene roke povleci od zgoraj do bokov.', reps(12, 2, [1.5, .5, 2, 0], {
+    A: P(174, [8, -4, 90], [125, 125]), B: P(174, [8, -4, 90], [8, 8]), props: [['band', 'handN', 258, 42]], areas: ['rama'], hl: ['armN', 'armF'] }));
+
+  ex('hollow', 'Drža v čolničku', 'Ledveni del pritisnjen ob tla. Dvigni ramena in noge.', hold(15, 2, {
+    A: P(270, [135, 100, 100], [200, 210], null, null, 265), B: P(256, [108, 108, 108], [240, 240], null, null, 245), anchor: ['hip', 165, 216], areas: ['križ'], hl: ['torso'], mat: true }));
+  ex('curl_up', 'Kratek upogib trupa', 'Ena noga pokrčena. Dvigni samo glavo in ramena, ledveni del miruje.', reps(8, 2, [1.5, 2, 1.5, 0], {
+    A: P(270, [140, 15, 90], [75, 80], [92, 92, 92], null, 270), B: P(252, [140, 15, 90], [78, 84], [92, 92, 92], null, 238), anchor: ['hip', 165, 216], areas: ['križ'], hl: ['torso'], mat: true }));
+  ex('stranska_kolena', 'Stranska deska s kolen', 'Kolena pokrčena, komolec pod ramo, dvigni boke.', hold(20, 2, {
+    sides: 2, A: P(126, [-80, -106, -106], [0, 90], null, [-90, -90]), B: P(115, [-65, -108, -108], [0, 90], null, [-180, -180]), anchor: ['elbN', 215, 213], areas: ['rama', 'križ'], hl: ['torso'], mat: true }));
+  ex('nosenje', 'Korakanje z utežmi', 'Uteži ob telesu, ramena dol, visoka in mirna kolena.', hold(35, 2, {
+    A: P(180, [65, 0, 90], [2, 2], S, [-2, -2]), B: P(180, S, [2, 2], [65, 0, 90], [-2, -2]), anchor: ['hip', 160, 131], beat: 1.1, props: [['db', 'handN'], ['db', 'handF']], hl: ['torso', 'legN', 'legF'] }));
+  ex('kvadriceps_raz', 'Razteg sprednjega stegna', 'Primi gleženj, koleni skupaj, medenico podvihaj.', hold(30, 1, {
+    sides: 2, A: P(180, [-5, -55, -40], [-20, -10], S, [70, 100]), B: P(180, [-12, -158, -130], [-32, -14], S, [70, 100]), anchor: ['ankF', 160, 221], props: [['wall', 218]], hl: ['legN'] }));
+
   window.EX = E;
 })();

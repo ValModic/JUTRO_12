@@ -26,11 +26,13 @@
       if (snap.exists) {
         const r = snap.data();
         state.log = Object.assign({}, r.log, state.log);
+        for (const k of ['theme', 'sound', 'vibe', 'rest', 'diff', 'disliked', 'missing']) if (state[k] === undefined && r[k] !== undefined) state[k] = r[k];
         if (r.start < state.start) state.start = r.start;
         if (!Object.keys(state.log).some(k => k === iso(new Date()))) state.level = r.level || 0;
         if ((r.tests || []).length > state.tests.length) state.tests = r.tests.slice();
       }
       remote = ref;
+      applyPrefs();
       save();
       if (screen === 'home') home(); else if (screen === 'calendar') calendar(); else if (screen === 'progress') progressView();
     } catch (e) {}
@@ -42,7 +44,7 @@
   if (history.state) history.replaceState(null, ''); // po ponovnem nalaganju začnemo čisto
   const today = () => new Date();
   const dayNo = () => chosenDay ?? today().getDay();
-  const sessionFor = (date, day, chk) => Plan.build(day, Plan.position(fromIso(state.start), date), state.level, { ...chk, missing: state.missing || [] });
+  const sessionFor = (date, day, chk) => Plan.build(day, Plan.position(fromIso(state.start), date), state.level + 2 * (state.diff || 0), { ...chk, missing: state.missing || [], disliked: state.disliked || [] });
   const current = () => sessionFor(today(), dayNo(), check);
   const addDays = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; };
   const monday = d => addDays(d, -((d.getDay() + 6) % 7));
@@ -61,13 +63,16 @@
     pause: '<path class="solid" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/>',
     play: '<path class="solid" d="M8 5.500v13L19 12z"/>',
     prev: '<path class="solid" d="M18 6v12l-9-6z"/><path d="M6.500 6v12"/>',
+    prefs: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
     next: '<path class="solid" d="M6 6v12l9-6z"/><path d="M17.500 6v12"/>'
   };
   const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 
   const TABS = [['home', 'home', 'Danes'], ['calendar', 'calendar', 'Koledar'], ['progress', 'chart', 'Napredek']];
   let lastTab = 0;
-  const buzz = p => { try { navigator.vibrate?.(p); } catch (e) {} };
+  const scrolls = {}; // kje na posameznem zavihku si nazadnje bil
+  const goTab = id => { buzz(8); ({ home, calendar, progress: progressView })[id](); };
+  const buzz = p => { if (state.vibe === false) return; try { navigator.vibrate?.(p); } catch (e) {} };
   function tap(button, dx = 0) {
     if (still()) return;
     const opt = { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' };
@@ -78,6 +83,7 @@
 
   function render(name, html, tabs) {
     const changed = name !== screen || !app.firstChild;
+    if (app.querySelector('.tabs')) scrolls[screen] = window.scrollY;
     const idx = TABS.findIndex(t => t[0] === name), from = lastTab;
     screen = name;
     const bar = tabs ? `<nav class="tabs" style="--i:${from}"><b class="pill"></b>${TABS.map(([id, ic, t]) => `<button data-tab="${id}" ${id === name ? 'aria-current="page"' : ''}>${icon(ic)}<span>${t}</span></button>`).join('')}</nav>` : '';
@@ -92,7 +98,6 @@
       [...app.children].forEach((el, i) => el.style.setProperty('--n', Math.min(i, 5)));
       void app.offsetWidth;
       app.classList.add('enter');
-      window.scrollTo(0, 0);
     }
     if (tabs) {
       const nav = app.querySelector('.tabs');
@@ -101,10 +106,34 @@
       lastTab = idx;
     }
     app.querySelectorAll('[data-roll]').forEach(el => roll(el, el.dataset.roll, changed));
+    const head = tabs && app.querySelector('header');
+    if (head) {
+      head.insertAdjacentHTML('beforeend', `<button class="ib prefs" aria-label="Nastavitve">${icon('prefs')}</button>`);
+      on('.prefs', () => { buzz(8); settings(); });
+    }
     on('[data-day]', b => daySheet(b.dataset.day));
-    on('[data-tab]', b => { buzz(8); ({ home, calendar, progress: progressView })[b.dataset.tab](); });
+    on('[data-tab]', b => goTab(b.dataset.tab));
+    // zavihki se vrnejo na isto višino, drugi zasloni začnejo na vrhu; po tem, ko je vsebina narisana
+    if (changed) { const y = tabs ? scrolls[name] || 0 : 0; window.scrollTo(0, y); queueMicrotask(() => window.scrollTo(0, y)); }
   }
   const on = (sel, fn) => app.querySelectorAll(sel).forEach(el => el.addEventListener('click', () => fn(el)));
+  /* poteg levo ali desno zamenja zavihek */
+  let swipe = null;
+  app.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    // ob robu zaslona je sistemska kretnja Nazaj; plošče in vnosna polja imajo svoje
+    swipe = e.touches.length === 1 && app.querySelector('.tabs') && !e.target.closest('dialog, input, textarea') && t.clientX > 24 && t.clientX < window.innerWidth - 24 ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+  }, { passive: true });
+  app.addEventListener('touchcancel', () => { swipe = null; }, { passive: true });
+  app.addEventListener('touchend', e => {
+    if (!swipe) return;
+    const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y, quick = Date.now() - swipe.at < 600;
+    swipe = null;
+    if (!quick || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+    const next = TABS[TABS.findIndex(x => x[0] === screen) + (dx < 0 ? 1 : -1)];
+    if (next) goTab(next[0]);
+  }, { passive: true });
+
   /* animacija */
   let raf = 0;
   function progress(ex, t) { // 0..1 med A in B
@@ -125,7 +154,7 @@
     let drawn = 0;
     (function loop(now) {
       if (!svg.isConnected || svg.dataset.token !== token) return;
-      const t = (now - t0) / 1000, over = document.querySelector('dialog[open]');
+      const t = (now - t0) / 1000, over = [...document.querySelectorAll('dialog[open]')].at(-1); // šteje vrhnja plošča
       if (now - drawn > 30 && (!over || over.contains(svg))) { drawn = now; Figure.draw(svg, ex, ex.kind === 'hold' && !ex.beat ? .5 - .5 * Math.cos(t * 1.4) : progress(ex, t)); }
       requestAnimationFrame(loop);
     })(t0);
@@ -231,6 +260,9 @@
   // zemljevid telesa: katere dele si ta teden treniral (raztegi in dihanje ne štejejo)
   const MUSCLES = { rame: 1, hrbet: 1, trup: 1, križ: 1, zadnjica: 0, spredaj: 0, zadaj: 0, notranja: 0, meča: 2, gleženj: 2 };
   const TRAINS = {
+    izpad_vstran: 'notranja zadnjica spredaj', pocep_ena: 'spredaj zadnjica', soleus_sede: 'meča', poskoki_ena: 'meča gleženj',
+    skleca_stena: 'rame trup', skleca: 'rame trup', dotik_ramen: 'rame trup', superman: 'križ zadnjica hrbet', w_leze: 'hrbet rame',
+    veslanje_elastika: 'hrbet rame', poteg_dol: 'hrbet rame', hollow: 'trup', curl_up: 'trup', stranska_kolena: 'trup', nosenje: 'trup hrbet',
     most: 'zadnjica zadaj', most_ena: 'zadnjica zadaj križ', pocep_stol: 'spredaj zadnjica', pocep_tempo: 'spredaj zadnjica', pocep_utez: 'spredaj zadnjica',
     stena: 'spredaj', spanski: 'spredaj', stopnica_gor: 'spredaj zadnjica', stopnica_dol: 'spredaj', izpad_nazaj: 'spredaj zadnjica', bolgarski: 'spredaj zadnjica',
     lastovka: 'zadaj zadnjica križ gleženj', lastovka_utez: 'zadaj zadnjica križ', mrtvi: 'zadaj zadnjica križ', nordijski: 'zadaj', zadnja_peta: 'zadaj zadnjica',
@@ -296,7 +328,7 @@
       const list = app.querySelector('#list');
       list.innerHTML = exerciseList(s.items);
       if (animate) { list.classList.remove('swap'); void list.offsetWidth; list.classList.add('swap'); }
-      on('[data-n]', b => preview(s.items[+b.dataset.n]));
+      on('[data-n]', b => preview(s.items[+b.dataset.n], () => update(true)));
       feature();
     }
     // označi izbrano (v plošči, če je odprta) in povzetek na gumbu
@@ -304,23 +336,15 @@
       app.querySelectorAll('[data-tired]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.tired === '1') === check.tired));
       const seg = app.querySelector('.seg'); if (seg) seg.dataset.on = +check.tired;
       app.querySelectorAll('[data-pain]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pain ? check.pain.includes(b.dataset.pain) : !check.pain.length));
-      app.querySelectorAll('[data-gear]').forEach(b => b.setAttribute('aria-pressed', !!state.missing?.includes(b.dataset.gear)));
       app.querySelector('#warn').classList.toggle('open', !!check.pain.length);
-      app.querySelector('#tunesum').textContent = [check.tired ? 'Utrujen' : 'Počutje dobro', check.pain.length ? 'boli: ' + check.pain.join(', ') : 'nič ne boli', state.missing?.length ? 'manjka: ' + state.missing.join(', ') : ''].filter(Boolean).map(cap).join('. ');
+      app.querySelector('#tunesum').textContent = [check.tired ? 'Utrujen' : 'Počutje dobro', check.pain.length ? 'boli: ' + check.pain.join(', ') : 'nič ne boli'].map(cap).join('. ');
     }
     on('#tune', () => {
       const sheet = openSheet(`<header><h1>Prilagodi</h1></header>
         <h2>Kako si danes?</h2><div class="seg" data-on="${+check.tired}"><i></i><button data-tired="0">Dobro</button><button data-tired="1">Utrujen</button></div>
-        <h2>Te kaj boli?</h2><div class="chips"><button data-pain="">Nič</button>${PAINS.map(p => `<button data-pain="${p}">${cap(p)}</button>`).join('')}</div>
-        <h2>Ti kaj manjka?</h2><div class="chips">${Object.keys(Plan.GEAR).map(g => `<button data-gear="${g}">${cap(g)}</button>`).join('')}</div>
-        <p class="muted hint">Vaje, ki to potrebujejo, zamenjam. Opremo si zapomnim.</p>`);
+        <h2>Te kaj boli?</h2><div class="chips"><button data-pain="">Nič</button>${PAINS.map(p => `<button data-pain="${p}">${cap(p)}</button>`).join('')}</div>`);
       sheet.querySelector('.close').textContent = 'Končano';
       const bind = (sel, fn) => sheet.querySelectorAll(sel).forEach(el => el.addEventListener('click', () => { buzz(8); fn(el); }));
-      bind('[data-gear]', b => {
-        const g = b.dataset.gear, have = state.missing || [];
-        state.missing = have.includes(g) ? have.filter(x => x !== g) : have.concat(g);
-        save(); update(true);
-      });
       bind('[data-tired]', b => { check.tired = b.dataset.tired === '1'; update(true); });
       bind('[data-pain]', b => {
         const p = b.dataset.pain;
@@ -343,7 +367,7 @@
     sheet.innerHTML = `<b class="grip"></b>${content}<button class="primary close">Zapri</button>`;
     app.appendChild(sheet);
     let gone = false, asked = false;
-    const remove = () => { gone = true; sheet.classList.add('out'); setTimeout(() => { if (sheet.open) sheet.close(); sheet.remove(); }, still() ? 0 : 220); };
+    const remove = () => { gone = true; sheet.classList.add('out'); setTimeout(() => { if (sheet.open) sheet.close(); sheet.remove(); }, still() ? 0 : 170 /* zapiranje je krajše od odpiranja */); };
     const close = () => { if (!gone && !asked) { asked = true; history.back(); } };
     layers.push(remove);
     history.pushState({ layer: layers.length }, '');
@@ -377,16 +401,36 @@
     buzz(8);
     return sheet;
   }
-  function preview(item) {
-    const ex = EX[item.id];
-    const sheet = openSheet(`${stage(ex.name)}<header><h1>${ex.name}</h1><p class="muted">${doseText(item)}</p></header><p>${ex.cue}</p>`);
+  const dislike = (id, on) => { state.disliked = (state.disliked || []).filter(x => x !== id).concat(on ? id : []); save(); };
+  // changed: osveži plan pod ploščo, ko jo zapreš
+  function preview(item, changed) {
+    const ex = EX[item.id], was = !!state.disliked?.includes(item.id);
+    const sheet = openSheet(`${stage(ex.name)}<header><h1>${ex.name}</h1><p class="muted">${doseText(item)}</p></header><p>${ex.cue}</p>${changed ? '<button id="dislike"></button><p class="muted hint" id="dnote" role="status"></p>' : ''}`);
     demo(ex, sheet.querySelector('svg'));
+    if (!changed) return;
+    const button = sheet.querySelector('#dislike');
+    const label = () => {
+      const off = !!state.disliked?.includes(item.id);
+      button.textContent = off ? 'Vrni v program' : 'Ni mi všeč, zamenjaj';
+      sheet.querySelector('#dnote').textContent = off ? 'Ko zapreš, jo zamenjam s podobno vajo. Najdeš jo v nastavitvah.' : '';
+    };
+    button.addEventListener('click', () => { buzz(8); dislike(item.id, !state.disliked?.includes(item.id)); label(); });
+    sheet.addEventListener('close', () => { if (!!state.disliked?.includes(item.id) !== was) changed(); });
+    label();
   }
   // kaj je bilo ali bo na izbrani dan v tednu
   function daySheet(key) {
-    const day = dayData(key);
-    const sheet = openSheet(`<header><p class="muted">${cap(longDate(fromIso(key)))}</p><h1>${day.title}</h1></header>${day.info}${day.items.length ? exerciseList(day.items) : ''}`);
-    sheet.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => preview(day.items[+b.dataset.n])));
+    let day = dayData(key);
+    const show = day.items[Math.min(3, day.items.length - 1)];
+    const sheet = openSheet(`<header><p class="muted">${cap(longDate(fromIso(key)))}</p><h1>${day.title}</h1></header>${day.info}${show ? stage(EX[show.id].name) + exerciseList(day.items) : ''}`);
+    if (show) demo(EX[show.id], sheet.querySelector('.stage svg'));
+    const bind = () => sheet.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => preview(day.items[+b.dataset.n], () => {
+      day = dayData(key);
+      const list = sheet.querySelector('.list');
+      list.outerHTML = exerciseList(day.items);
+      bind();
+    })));
+    bind();
   }
 
   /* koledar */
@@ -432,8 +476,9 @@
     return { title: s.title, items: s.items, info: `<p>${key >= iso(today()) ? 'Načrtovano' : 'Ni opravljeno'}, <span class="num">${clock(s.seconds)}</span> min</p>` };
   }
   function dayDetail() {
-    const day = dayData(picked);
-    app.querySelector('#day').innerHTML = `<h2>${cap(longDate(fromIso(picked)))}</h2><p>${day.title}</p>${day.info}${day.items.length ? `<ul class="plain">${day.items.map(i => `<li><span>${EX[i.id].name}</span><small>${doseText(i)}</small></li>`).join('')}</ul>` : ''}`;
+    const day = dayData(picked), box = app.querySelector('#day');
+    box.innerHTML = `<h2>${cap(longDate(fromIso(picked)))}</h2><p>${day.title}</p>${day.info}${day.items.length ? exerciseList(day.items) : ''}`;
+    box.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => preview(day.items[+b.dataset.n], dayDetail)));
   }
 
   /* napredek */
@@ -445,8 +490,8 @@
   });
   const dm = d => `${d.getDate()}.${d.getMonth() + 1}.`;
   function weekChart(weeks, sel) {
-    const GOAL = 60, W = 340, base = 196, H = 172, left = 28;
-    const max = Math.ceil(Math.max(GOAL, ...weeks.map(w => w.min)) * 1.1 / 20) * 20;
+    const W = 340, base = 196, H = 172, left = 28;
+    const max = Math.ceil(Math.max(20, ...weeks.map(w => w.min)) * 1.1 / 20) * 20;
     const y = v => base - v / max * H, slot = (W - left) / weeks.length, bw = Math.min(26, slot - 6);
     let out = '';
     for (let v = 0; v <= max; v += 20) out += `<path class="gridline" d="M${left} ${y(v)}H${W}"/><text class="axis" x="${left - 8}" y="${y(v) + 4}">${v}</text>`;
@@ -463,7 +508,7 @@
       out += `<g class="col ${i === sel ? 'on' : ''}" data-week="${i}" style="--n:${i}" role="button" tabindex="0" aria-label="Teden od ${dm(w.from)}: ${w.min} minut"><rect x="${left + i * slot}" y="16" width="${slot}" height="${base - 16}" rx="6"/><g class="stack">${bars}</g></g>`;
       if (weeks.length < 9 || (weeks.length - 1 - i) % 2 === 0) out += `<text class="day" x="${x + bw / 2}" y="${base + 18}">${dm(w.from)}</text>`;
     });
-    return `<svg class="chart big" viewBox="0 0 ${W} 220">${out}<path class="goalline" d="M${left} ${y(GOAL)}H${W}"/></svg>`;
+    return `<svg class="chart big" viewBox="0 0 ${W} 220">${out}</svg>`;
   }
   function trend(title, values, unit) {
     if (!values.length) return '';
@@ -485,7 +530,7 @@
     const most = Math.max(1, ...totals.map(t => t.min));
     render('progress', `<header><h1>Napredek</h1></header>
       <section class="lead card"><p class="muted">Ta teden</p><p class="figure num"><span data-roll="${now.min}"></span><small>min</small></p><p class="muted num">Prejšnji teden: ${prev.min} min</p></section>
-      <section class="card"><div class="head"><h2>Minute po tednih</h2><span class="muted key"><i></i>cilj 60 min</span></div>
+      <section class="card"><div class="head"><h2>Minute po tednih</h2></div>
         <div class="range">${[4, 8, 12].map(n => `<button data-span="${n}" aria-pressed="${n === span}">${n === 4 ? '4 tedni' : n + ' tednov'}</button>`).join('')}</div>
         <div id="readout" class="readout num"></div>${weekChart(weeks, -1)}</section>
       <dl class="strip card"><div><dt>Trenutni niz</dt><dd class="num" data-roll="${s.now}"></dd></div><div><dt>Najdaljši niz</dt><dd class="num" data-roll="${s.best}"></dd></div><div><dt>Vseh vadb</dt><dd class="num" data-roll="${all.length}"></dd></div></dl>
@@ -497,10 +542,6 @@
           <form id="test"><div class="row"><label>Ravnotežje leva, s<input name="bl" type="number" min="0" inputmode="numeric" required></label><label>Ravnotežje desna, s<input name="br" type="number" min="0" inputmode="numeric" required></label></div>
           <div class="row"><label>Dvigi leva<input name="cl" type="number" min="0" inputmode="numeric" required></label><label>Dvigi desna<input name="cr" type="number" min="0" inputmode="numeric" required></label></div>
           <button class="primary">Shrani test</button></form></details></section>
-      <section class="card"><h2>Varnostna kopija</h2><p class="muted">Kopijo shrani med zapiske ali si jo pošlji. Z njo obnoviš napredek na drugem telefonu.</p>
-        <button id="copy">Kopiraj podatke</button>
-        <details><summary>Obnovi iz kopije</summary><label>Prilepi kopijo<textarea id="paste" rows="3"></textarea></label><button id="restore">Obnovi</button></details>
-        <p id="msg" role="status" class="muted"></p></section>
       <details class="card"><summary>Kako deluje program</summary><p>Vsak dan ima svoj poudarek. Vaje se zamenjajo na 4 tedne, količina pa znotraj sklopa raste. Med vadbo bolečina ne sme preseči 5 od 10 in se mora do jutra umiriti. Aplikacija ne nadomešča pregleda pri fizioterapevtu.</p></details>`, true);
     const read = i => {
       const w = weeks[i];
@@ -509,33 +550,88 @@
     };
     read(Math.max(0, weeks.map(w => w.min > 0).lastIndexOf(true)));
     app.querySelectorAll('.col').forEach(g => ['click', 'focus'].forEach(ev => g.addEventListener(ev, () => { buzz(8); read(Number(g.dataset.week)); })));
-    on('[data-span]', b => { buzz(8); const y = window.scrollY; span = Number(b.dataset.span); screen = 'progress'; progressView(); window.scrollTo(0, y); app.querySelector('.chart.big').classList.add('regrow'); });
+    on('[data-span]', b => { buzz(8); const y = window.scrollY; span = Number(b.dataset.span); progressView(); window.scrollTo(0, y); app.querySelector('.chart.big').classList.add('regrow'); });
     app.querySelector('#test').addEventListener('submit', e => {
       e.preventDefault();
       const row = { date: iso(today()) };
       for (const [k, v] of new FormData(e.target)) row[k] = Number(v);
       state.tests = state.tests.concat(row); save(); progressView();
     });
-    const msg = t => { app.querySelector('#msg').textContent = t; };
-    on('#copy', () => {
-      const text = JSON.stringify(state);
-      const manual = () => { msg('Kopiranje ni uspelo. Označi besedilo v polju in ga kopiraj.'); const p = app.querySelector('#paste'); p.closest('details').open = true; p.value = text; p.select(); };
-      navigator.clipboard ? navigator.clipboard.writeText(text).then(() => msg('Kopirano.'), manual) : manual();
+  }
+
+  /* nastavitve */
+    function applyPrefs() {
+    const root = document.documentElement, theme = state.theme === 'light' || state.theme === 'dark' ? state.theme : null;
+    theme ? root.dataset.theme = theme : delete root.dataset.theme;
+    const dark = theme ? theme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = dark ? '#141519' : '#ECEEF2'; });
+    sound = state.sound !== false;
+    Plan.rest = { short: .7, long: 1.5 }[state.rest] || 1;
+  }
+  function settings() {
+    const pick = (name, list, now) => `<div class="range">${list.map(([v, t]) => `<button data-${name}="${v}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
+    const sheet = openSheet(`<header><h1>Nastavitve</h1></header>
+      <h2>Tema</h2>${pick('theme', [['auto', 'Kot telefon'], ['light', 'Svetla'], ['dark', 'Temna']], state.theme || 'auto')}
+      <h2>Med vadbo</h2><div class="chips"><button data-toggle="sound" aria-pressed="${state.sound !== false}">Zvok</button><button data-toggle="vibe" aria-pressed="${state.vibe !== false}">Vibracije</button></div>
+      <h2>Počitek med serijami</h2>${pick('rest', [['short', 'Krajši'], ['normal', 'Običajni'], ['long', 'Daljši']], state.rest || 'normal')}
+      <h2>Zahtevnost</h2>${pick('diff', [[-1, 'Lažja'], [0, 'Običajna'], [1, 'Težja']], state.diff || 0)}
+      <p class="muted hint">Spremeni število ponovitev in sekund.</p>
+      <h2>Ti kaj manjka?</h2><div class="chips">${Object.keys(Plan.GEAR).map(g => `<button data-gear="${g}" aria-pressed="${!!state.missing?.includes(g)}">${cap(g)}</button>`).join('')}</div>
+      <p class="muted hint">Vaje, ki to potrebujejo, zamenjam.</p>
+      <h2>Vaje, ki ti niso všeč</h2><div id="disliked"></div>
+      <h2>Varnostna kopija</h2><p class="muted">Kopija se shrani kot datoteka med prenose. Z njo obnoviš napredek na tem ali drugem telefonu.</p>
+      <div class="row"><button id="save">Shrani datoteko</button><button id="load">Naloži datoteko</button></div><input id="file" type="file" accept=".json,application/json,text/plain" hidden>
+      <p id="msg" role="status" class="muted"></p>`);
+    sheet.querySelector('.close').textContent = 'Končano';
+    sheet.addEventListener('close', () => { if (screen !== 'play') ({ home, calendar, progress: progressView })[screen]?.(); });
+    const all = sel => sheet.querySelectorAll(sel);
+    const bind = (sel, fn) => all(sel).forEach(el => el.addEventListener('click', () => { fn(el); buzz(8); }));
+    const choose = (name, value) => all(`[data-${name}]`).forEach(b => b.setAttribute('aria-pressed', b.dataset[name] === String(value)));
+    bind('[data-theme]', b => { state.theme = b.dataset.theme; choose('theme', state.theme); applyPrefs(); save(); });
+    bind('[data-rest]', b => { state.rest = b.dataset.rest; choose('rest', state.rest); applyPrefs(); save(); });
+    bind('[data-diff]', b => { state.diff = Number(b.dataset.diff); choose('diff', state.diff); save(); });
+    const listDisliked = () => {
+      const box = sheet.querySelector('#disliked'), ids = (state.disliked || []).filter(id => EX[id]);
+      box.innerHTML = ids.length ? `<ul class="list">${ids.map(id => `<li class="back">${thumb(id)}<span>${EX[id].name}</span><button data-back="${id}">Vrni</button></li>`).join('')}</ul>`
+        : '<p class="muted hint">Odpri vajo v planu in pritisni "Ni mi všeč".</p>';
+      box.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => { dislike(b.dataset.back, false); buzz(8); listDisliked(); }));
+    };
+    listDisliked();
+    bind('[data-toggle]', b => { const k = b.dataset.toggle; state[k] = state[k] === false; b.setAttribute('aria-pressed', state[k]); applyPrefs(); save(); });
+    bind('[data-gear]', b => {
+      const g = b.dataset.gear, have = state.missing || [];
+      state.missing = have.includes(g) ? have.filter(x => x !== g) : have.concat(g);
+      b.setAttribute('aria-pressed', state.missing.includes(g)); save();
     });
-    on('#restore', () => {
+    backup(sheet);
+  }
+  function backup(root) {
+    const msg = t => { root.querySelector('#msg').textContent = t; };
+    const file = root.querySelector('#file');
+    root.querySelector('#save').addEventListener('click', () => {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: 'application/json' }));
+      link.download = `jutro12-kopija-${iso(today())}.json`;
+      root.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+      msg('Shranjeno: ' + link.download);
+    });
+    root.querySelector('#load').addEventListener('click', () => file.click());
+    file.addEventListener('change', async () => {
       try {
-        const r = JSON.parse(app.querySelector('#paste').value);
+        const r = JSON.parse(await file.files[0].text());
         if (!r || typeof r.log !== 'object' || !/^\d{4}-\d\d-\d\d$/.test(r.start)) throw 0;
         const log = {};
         for (const [k, v] of Object.entries(r.log)) if (/^\d{4}-\d\d-\d\d$/.test(k)) log[k] = { min: Number(v.min) || 0, day: String(v.day || '').replace(/[<>&"]/g, ''), tired: !!v.tired, pain: PAINS.filter(p => v.pain?.includes(p)), feel: Number(v.feel), items: (v.items || []).filter(i => EX[i.id]).map(i => ({ id: i.id, sets: Number(i.sets), n: Number(i.n) })) };
-        state = { missing: Object.keys(Plan.GEAR).filter(g => (state.missing || r.missing || []).includes(g)), start: r.start < state.start ? r.start : state.start, level: Number(r.level) || 0, log: Object.assign(log, state.log), tests: state.tests.length >= (r.tests || []).length ? state.tests : r.tests.map(t => ({ date: /^\d{4}-\d\d-\d\d$/.test(t.date) ? t.date : iso(today()), bl: Number(t.bl), br: Number(t.br), cl: Number(t.cl), cr: Number(t.cr) })) };
-        save(); progressView(); msg('Obnovljeno.');
-      } catch (e) { msg('To ni veljavna kopija. Prilepi celotno kopirano besedilo.'); }
+        state = { theme: state.theme || r.theme, sound: state.sound ?? r.sound, vibe: state.vibe ?? r.vibe, rest: state.rest || r.rest, diff: Number(state.diff ?? r.diff) || 0, disliked: (state.disliked || r.disliked || []).filter(id => EX[id]), missing: Object.keys(Plan.GEAR).filter(g => (state.missing || r.missing || []).includes(g)), start: r.start < state.start ? r.start : state.start, level: Number(r.level) || 0, log: Object.assign(log, state.log), tests: state.tests.length >= (r.tests || []).length ? state.tests : r.tests.map(t => ({ date: /^\d{4}-\d\d-\d\d$/.test(t.date) ? t.date : iso(today()), bl: Number(t.bl), br: Number(t.br), cl: Number(t.cl), cr: Number(t.cr) })) };
+        applyPrefs(); save(); msg('Obnovljeno. Pritisni Končano.');
+      } catch (e) { msg('To ni kopija te aplikacije. Izberi datoteko jutro12-kopija.'); }
+      file.value = '';
     });
   }
 
   /* zvok in zaslon */
-  let audio = null, sound = true, lock = null;
+  let audio = null, sound = state.sound !== false, lock = null;
   function beep(freq, ms) {
     if (!sound || !audio) return;
     try {
@@ -595,7 +691,7 @@
     on('#quit', b => { if (b.disabled) return; b.disabled = true; history.state?.play ? history.back() : leave(); }); // dvojni dotik ne zapre aplikacije
     // nova ikona priskoči na mesto, okrog gumba se razširi obroč
     const swapIcon = (b, name) => { b.innerHTML = icon(name); tap(b); };
-    on('#snd', b => { sound = !sound; b.setAttribute('aria-pressed', sound); swapIcon(b, sound ? 'sound' : 'mute'); buzz(8); });
+    on('#snd', b => { sound = !sound; state.sound = sound; save(); b.setAttribute('aria-pressed', sound); swapIcon(b, sound ? 'sound' : 'mute'); buzz(8); });
     const setPaused = value => { paused = value; const b = $('pause'); swapIcon(b, paused ? 'play' : 'pause'); b.setAttribute('aria-label', paused ? 'Nadaljuj' : 'Premor'); last = performance.now(); if (!paused) { keepAwake(); audio?.resume?.(); } else keep(); };
     let counting = null;
     const cancelCount = () => { if (!counting) return false; clearTimeout(counting.timer); counting.box.remove(); counting = null; return true; };
@@ -603,7 +699,7 @@
       cancelCount();
       const box = document.createElement('button');
       box.className = 'count'; box.setAttribute('aria-label', 'Prekliči in ostani na pavzi');
-      box.innerHTML = `<span>Pripravi se</span><b class="num" aria-live="assertive"></b><span>${EX[steps[k].item.id].name}</span>`;
+      box.innerHTML = `<span class="card"><span>Pripravi se</span><b class="num" aria-live="assertive"></b><span>${EX[steps[k].item.id].name}</span></span>`;
       box.addEventListener('click', cancelCount);
       app.appendChild(box);
       counting = { box, timer: 0 };
@@ -711,6 +807,7 @@
     });
   }
 
+  applyPrefs();
   home();
   connect();
 })();
