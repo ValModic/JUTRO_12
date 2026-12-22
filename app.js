@@ -38,6 +38,8 @@
 
   let screen = 'home', check = { tired: false, pain: [] }, chosenDay = null;
   let month = null, picked = null;
+  let layers = []; // odprte plošče, zadnja je na vrhu
+  if (history.state) history.replaceState(null, ''); // po ponovnem nalaganju začnemo čisto
   const today = () => new Date();
   const dayNo = () => chosenDay ?? today().getDay();
   const sessionFor = (date, day, chk) => Plan.build(day, Plan.position(fromIso(state.start), date), state.level, { ...chk, missing: state.missing || [] });
@@ -80,6 +82,7 @@
     screen = name;
     const bar = tabs ? `<nav class="tabs" style="--i:${from}"><b class="pill"></b>${TABS.map(([id, ic, t]) => `<button data-tab="${id}" ${id === name ? 'aria-current="page"' : ''}>${icon(ic)}<span>${t}</span></button>`).join('')}</nav>` : '';
     app.innerHTML = html + bar;
+    layers = [];
     app.classList.toggle('has-tabs', !!tabs);
     app.classList.toggle('playing', name === 'play');
     app.classList.remove('resting');
@@ -119,10 +122,11 @@
   function demo(ex, svg) {
     if (still()) return Figure.draw(svg, ex, 1);
     const t0 = performance.now(), token = svg.dataset.token = String(Math.random());
+    let drawn = 0;
     (function loop(now) {
       if (!svg.isConnected || svg.dataset.token !== token) return;
-      const t = (now - t0) / 1000;
-      Figure.draw(svg, ex, ex.kind === 'hold' && !ex.beat ? .5 - .5 * Math.cos(t * 1.4) : progress(ex, t));
+      const t = (now - t0) / 1000, over = document.querySelector('dialog[open]');
+      if (now - drawn > 30 && (!over || over.contains(svg))) { drawn = now; Figure.draw(svg, ex, ex.kind === 'hold' && !ex.beat ? .5 - .5 * Math.cos(t * 1.4) : progress(ex, t)); }
       requestAnimationFrame(loop);
     })(t0);
   }
@@ -331,24 +335,45 @@
     update(false);
   }
 
-  /* predogled vaje: plošča od spodaj, zapre se s potegom navzdol ali gumbom */
+  /* plošča od spodaj: zapre se z gumbom, potegom navzdol, dotikom ob strani ali gumbom Nazaj na telefonu */
   function openSheet(content) {
     const sheet = document.createElement('dialog');
     sheet.className = 'sheet';
+    sheet.tabIndex = -1;
     sheet.innerHTML = `<b class="grip"></b>${content}<button class="primary close">Zapri</button>`;
     app.appendChild(sheet);
-    const close = () => {
-      sheet.classList.add('out');
-      setTimeout(() => { sheet.close(); sheet.remove(); }, still() ? 0 : 220);
-    };
+    let gone = false, asked = false;
+    const remove = () => { gone = true; sheet.classList.add('out'); setTimeout(() => { if (sheet.open) sheet.close(); sheet.remove(); }, still() ? 0 : 220); };
+    const close = () => { if (!gone && !asked) { asked = true; history.back(); } };
+    layers.push(remove);
+    history.pushState({ layer: layers.length }, '');
     sheet.querySelector('.close').addEventListener('click', close);
     sheet.addEventListener('click', e => { if (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top) close(); });
     sheet.addEventListener('cancel', e => { e.preventDefault(); close(); });
-    let y0 = null;
-    sheet.addEventListener('touchstart', e => { y0 = sheet.scrollTop ? null : e.touches[0].clientY; }, { passive: true });
-    sheet.addEventListener('touchmove', e => { if (y0 != null) sheet.style.translate = `0 ${Math.max(0, e.touches[0].clientY - y0)}px`; }, { passive: true });
-    sheet.addEventListener('touchend', e => { if (y0 != null && e.changedTouches[0].clientY - y0 > 90) close(); else sheet.style.translate = ''; });
+    sheet.addEventListener('close', close);
+    // poteg navzdol: plošča sledi prstu brez zamika, navzgor pa se normalno pomika
+    let y0 = null, dy = 0, drag = false;
+    sheet.addEventListener('touchstart', e => { y0 = sheet.scrollTop <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null; dy = 0; drag = false; }, { passive: true });
+    sheet.addEventListener('touchmove', e => {
+      if (y0 == null) return;
+      dy = e.touches[0].clientY - y0;
+      if (!drag && dy < -4) { y0 = null; return; }
+      if (dy > 0 && e.cancelable) e.preventDefault();
+      if (!drag && dy < 8) return;
+      drag = true;
+      sheet.style.transition = 'none';
+      sheet.style.translate = `0 ${Math.max(0, dy)}px`;
+    }, { passive: false });
+    const release = e => {
+      if (!drag) return;
+      drag = false; sheet.style.transition = '';
+      if (e.type === 'touchend' && dy > 90) close(); else sheet.style.translate = '';
+    };
+    sheet.addEventListener('touchend', release);
+    sheet.addEventListener('touchcancel', release);
     sheet.showModal();
+    sheet.focus({ preventScroll: true }); // brez tega telefon skoči na gumb na dnu
+    sheet.scrollTop = 0;
     buzz(8);
     return sheet;
   }
@@ -531,8 +556,16 @@
   };
   const dropRun = () => { try { localStorage.removeItem(RUN); } catch (e) {} };
   let leave = null, stop = null; // zapusti / ustavi trenutno vadbo
-  window.addEventListener('popstate', () => { if (screen === 'play') leave?.(); }); // gumb Nazaj na telefonu
-  document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') stop?.(); });
+  window.addEventListener('popstate', () => { // gumb Nazaj na telefonu
+    if (layers.length) return layers.pop()();
+    if (screen === 'play') leave?.();
+  });
+  let openDay = iso(today());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (screen === 'play') stop?.(); return; }
+    // aplikacija je ostala odprta čez noč: pokaži nov dan
+    if (screen !== 'play' && iso(today()) !== openDay) { openDay = iso(today()); check = { tired: false, pain: [] }; chosenDay = null; month = picked = null; screen = ''; home(); }
+  });
   window.addEventListener('pagehide', () => { if (screen === 'play') stop?.(); });
 
   function play(session, resume) {
@@ -559,11 +592,11 @@
     const bars = [...app.querySelectorAll('.segments i')];
     const keep = () => { try { localStorage.setItem(RUN, JSON.stringify({ date: iso(today()), session, k, t, active, check, pct: Math.floor((before(k) + t) / total * 100) })); } catch (e) {} };
     leave = () => { cancelCount(); keep(); cancelAnimationFrame(raf); lock?.release?.(); leave = stop = null; home(); };
-    on('#quit', () => history.state?.play ? history.back() : leave());
+    on('#quit', b => { if (b.disabled) return; b.disabled = true; history.state?.play ? history.back() : leave(); }); // dvojni dotik ne zapre aplikacije
     // nova ikona priskoči na mesto, okrog gumba se razširi obroč
     const swapIcon = (b, name) => { b.innerHTML = icon(name); tap(b); };
     on('#snd', b => { sound = !sound; b.setAttribute('aria-pressed', sound); swapIcon(b, sound ? 'sound' : 'mute'); buzz(8); });
-    const setPaused = value => { paused = value; const b = $('pause'); swapIcon(b, paused ? 'play' : 'pause'); b.setAttribute('aria-label', paused ? 'Nadaljuj' : 'Premor'); last = performance.now(); if (!paused) keepAwake(); else keep(); };
+    const setPaused = value => { paused = value; const b = $('pause'); swapIcon(b, paused ? 'play' : 'pause'); b.setAttribute('aria-label', paused ? 'Nadaljuj' : 'Premor'); last = performance.now(); if (!paused) { keepAwake(); audio?.resume?.(); } else keep(); };
     let counting = null;
     const cancelCount = () => { if (!counting) return false; clearTimeout(counting.timer); counting.box.remove(); counting = null; return true; };
     function countIn() {
