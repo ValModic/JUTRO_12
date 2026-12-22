@@ -169,5 +169,21 @@
   for (const id of ['zunanja', 'notranja', 'rot_90']) set(id, { arrow: ['handN'] });
   set('pristanek', { arrow: ['hip'] });
 
+  /* leže: roke odmaknjene od trupa, spodnja noga ločena od zgornje, pod figuro blazina */
+  const pose = (id, k, o) => Object.assign({}, E[id][k], o);
+  const both = (id, o) => set(id, { A: pose(id, 'A', o), B: pose(id, 'B', o) });
+  for (const id of ['most', 'most_ena', 'zadnja_peta']) both(id, { aN: [68, 90], aF: [68, 90] });
+  set('dihanje', { A: pose('dihanje', 'A', { aN: [68, 90], aF: [68, 90] }), B: pose('dihanje', 'B', { aF: [68, 90] }) });
+  // na boku: glava počiva na spodnji roki, zgornja roka na boku
+  const rest = { h: 255, aF: [265, 268], aN: [125, 55] };
+  set('skoljka', { A: P(268, [112, 68, 68], rest.aN, [96, 84, 84], rest.aF, rest.h), B: P(268, [138, 46, 46], rest.aN, [96, 84, 84], rest.aF, rest.h), arrow: ['kneeN'], props: [['band', 'kneeN', 'kneeF']] });
+  set('odmik_leze', { A: P(268, [92, 92, 92], rest.aN, [72, 108, 108], rest.aF, rest.h), B: P(268, [130, 130, 130], rest.aN, [72, 108, 108], rest.aF, rest.h), arrow: ['ankN'] });
+  // ti dve se najbolje vidita od zgoraj: obe roki pred telesom, kolena pokrčena v isto smer
+  const above = { view: 'top', mat: false, anchor: ['hip', 150, 150], props: [] };
+  const side = (aN, aF) => ({ t: 180, h: null, lN: [62, -28, 40], lF: [50, -40, 40], aN, aF });
+  set('prsni', Object.assign({ A: side([90, 90], [102, 102]), B: side([268, 268], [102, 102]), arrow: ['handN'] }, above));
+  set('spalec', Object.assign({ A: side([90, 176], [60, 112]), B: side([90, 20], [60, 70]), arrow: ['handN'] }, above));
+  for (const id of ['most', 'most_ena', 'zadnja_peta', 'skoljka', 'odmik_leze', 'dead_bug', 'dihanje', 'otrok', 'deska', 'stranska', 'stranska_noga', 'kopenhagen', 'skleca_kolena', 'skleca_plus', 'macka', 'ptica', 'medved']) set(id, { mat: true });
+
   window.EX = E;
 })();

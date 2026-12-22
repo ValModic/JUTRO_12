@@ -4,6 +4,8 @@
   const EX = window.EX;
   const MIN = 10 * 60 + 20, MAX = 14 * 60 + 40;
   const INTRO = 10, SWITCH = 6, REST = 15;
+  // napornejše vaje in skoki dobijo daljšo pavzo, da zadnje ponovitve ostanejo čiste
+  const LONG_REST = { nordijski: 30, bolgarski: 30, kopenhagen: 30, pristanek: 30, poskoki: 30 };
 
   // Mesto v vadbi: seznam po sklopih (3 sklopi po 4 tedne). Vsako mesto = [sodi teden, lihi teden].
   const DAYS = {
@@ -78,7 +80,7 @@
     const ex = EX[item.id], out = [{ type: 'intro', sec: INTRO }];
     const work = ex.kind === 'reps' ? item.n * repSec(ex) : item.n;
     for (let s = 0; s < item.sets; s++) {
-      if (s) out.push({ type: 'rest', sec: REST });
+      if (s) out.push({ type: 'rest', sec: LONG_REST[item.id] || REST });
       for (let side = 0; side < ex.sides; side++) {
         if (side) out.push({ type: 'switch', sec: SWITCH });
         out.push({ type: 'work', sec: work, set: s, side });

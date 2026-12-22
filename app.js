@@ -98,6 +98,7 @@
       lastTab = idx;
     }
     app.querySelectorAll('[data-roll]').forEach(el => roll(el, el.dataset.roll, changed));
+    on('[data-day]', b => daySheet(b.dataset.day));
     on('[data-tab]', b => { buzz(8); ({ home, calendar, progress: progressView })[b.dataset.tab](); });
   }
   const on = (sel, fn) => app.querySelectorAll(sel).forEach(el => el.addEventListener('click', () => fn(el)));
@@ -156,7 +157,7 @@
     const mon = monday(today());
     return '<div class="week">' + [...Array(7)].map((_, i) => {
       const d = addDays(mon, i), is = done_(d);
-      return `<div class="${is ? 'done c' + catOf(is.day) : ''} ${iso(d) === iso(today()) ? 'today' : ''}"><span>${DAY[d.getDay()]}</span><b class="num">${is ? icon('check') : d.getDate()}</b></div>`;
+      return `<button data-day="${iso(d)}" aria-label="${longDate(d)}${is ? ', opravljeno' : ''}" class="${is ? 'done c' + catOf(is.day) : ''} ${iso(d) === iso(today()) ? 'today' : ''}"><span>${DAY[d.getDay()]}</span><b class="num">${is ? icon('check') : d.getDate()}</b></button>`;
     }).join('') + '</div>';
   }
 
@@ -223,6 +224,34 @@
     setTimeout(() => layer.remove(), 3200);
   }
 
+  // zemljevid telesa: katere dele si ta teden treniral (raztegi in dihanje ne štejejo)
+  const MUSCLES = { rame: 1, hrbet: 1, trup: 1, križ: 1, zadnjica: 0, spredaj: 0, zadaj: 0, notranja: 0, meča: 2, gleženj: 2 };
+  const TRAINS = {
+    most: 'zadnjica zadaj', most_ena: 'zadnjica zadaj križ', pocep_stol: 'spredaj zadnjica', pocep_tempo: 'spredaj zadnjica', pocep_utez: 'spredaj zadnjica',
+    stena: 'spredaj', spanski: 'spredaj', stopnica_gor: 'spredaj zadnjica', stopnica_dol: 'spredaj', izpad_nazaj: 'spredaj zadnjica', bolgarski: 'spredaj zadnjica',
+    lastovka: 'zadaj zadnjica križ gleženj', lastovka_utez: 'zadaj zadnjica križ', mrtvi: 'zadaj zadnjica križ', nordijski: 'zadaj', zadnja_peta: 'zadaj zadnjica',
+    skoljka: 'zadnjica', odmik_leze: 'zadnjica', bocni_hoja: 'zadnjica', primikalke: 'notranja', kopenhagen: 'notranja trup',
+    prsti: 'meča gleženj', prsti_ena: 'meča gleženj', soleus: 'meča', pete: 'gleženj', kratko_stopalo: 'gleženj', everzija: 'gleženj',
+    ravnotezje: 'gleženj', ravnotezje_oci: 'gleženj', zvezda: 'gleženj spredaj zadnjica', zoga_stena: 'gleženj', pristanek: 'spredaj zadnjica gleženj', poskoki: 'meča gleženj',
+    zunanja: 'rame', notranja: 'rame', rot_90: 'rame', razteg_elastike: 'rame hrbet', obraz: 'rame hrbet', veslanje: 'hrbet', yt: 'hrbet rame',
+    skleca_plus: 'rame trup', skleca_kolena: 'rame trup', potisk_nad: 'rame', dvig_scap: 'rame',
+    dead_bug: 'trup', ptica: 'križ trup zadnjica', deska: 'trup', stranska: 'trup', stranska_noga: 'trup zadnjica', medved: 'trup rame', pallof: 'trup'
+  };
+  function bodyMap() {
+    const sets = {};
+    for (let i = 0; i < 7; i++) for (const item of done_(addDays(monday(today()), i))?.items || []) for (const m of (TRAINS[item.id] || '').split(' ').filter(Boolean)) sets[m] = (sets[m] || 0) + item.sets;
+    const m = (name, shape) => `<g class="muscle c${MUSCLES[name]} l${!sets[name] ? 0 : sets[name] < 4 ? 1 : 2}">${shape}</g>`;
+    const oval = (x, y, rx, ry) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}"/>`;
+    const pair = (x, y, rx, ry) => oval(60 - x, y, rx, ry) + oval(60 + x, y, rx, ry);
+    const base = `<g class="skin"><circle cx="60" cy="20" r="13"/><path d="M42 40h36l5 12-8 50 3 20H42l3-20-8-50z"/><path class="limbs" d="M42 49 31 88l-5 38M78 49l11 39 5 38M49 122l-2 52 1 50M71 122l2 52-1 50"/></g>`;
+    const front = base + m('rame', pair(19, 50, 8, 8)) + m('trup', '<rect x="49" y="64" width="22" height="46" rx="10"/>') + m('spredaj', pair(13, 146, 7, 23)) + m('notranja', pair(4, 138, 3.5, 15)) + m('gleženj', pair(12, 219, 6, 6));
+    const back = base + m('rame', pair(19, 50, 8, 8)) + m('hrbet', '<path d="M46 46h28l-5 34H51z"/>') + m('križ', '<rect x="49" y="84" width="22" height="20" rx="8"/>') + m('zadnjica', pair(8, 116, 8.5, 10)) + m('zadaj', pair(12, 148, 7, 21)) + m('meča', pair(12.5, 193, 6.5, 17)) + m('gleženj', pair(12, 219, 6, 6));
+    const names = Object.keys(MUSCLES), rest = names.filter(n => !sets[n]);
+    const label = { spredaj: 'stegno spredaj', zadaj: 'stegno zadaj', notranja: 'notranja stran stegna' };
+    return `<div class="body"><figure><svg viewBox="14 0 92 232" role="img" aria-label="Telo od spredaj">${front}</svg><figcaption>Spredaj</figcaption></figure><figure><svg viewBox="14 0 92 232" role="img" aria-label="Telo od zadaj">${back}</svg><figcaption>Zadaj</figcaption></figure></div>
+      <p class="muted hint">${!Object.keys(sets).length ? 'Po prvi vadbi se pobarvajo deli, ki si jih treniral.' : rest.length ? 'Ta teden še ne: ' + rest.map(n => label[n] || n).join(', ') + '.' : 'Ta teden si treniral vse.'}</p>`;
+  }
+
   function home() {
     cancelAnimationFrame(raf);
     const d = dayNo(), head = `<header><p class="muted">${cap(longDate(today()))}</p>`;
@@ -243,12 +272,10 @@
         <button class="primary" id="start">${run ? `Nadaljuj vadbo, ${run.pct} %` : isDone ? 'Ponovi vadbo' : 'Začni vadbo'}</button>${run ? '<button class="again" id="again">Začni znova</button>' : ''}</section>
       <section class="card"><h2>Ta teden</h2>${rings()}${weekStrip()}</section>
       ${isDone ? '<p class="note">Današnja vadba je opravljena.</p>' : ''}
-      <section><h2>Kako si danes?</h2><div class="seg" data-on="${+check.tired}"><i></i><button data-tired="0">Dobro</button><button data-tired="1">Utrujen</button></div>
-        <h2>Te kaj boli?</h2><div class="chips"><button data-pain="">Nič</button>${PAINS.map(p => `<button data-pain="${p}">${cap(p)}</button>`).join('')}</div>
-        <h2>Ti kaj manjka?</h2><div class="chips">${Object.keys(Plan.GEAR).map(g => `<button data-gear="${g}">${cap(g)}</button>`).join('')}</div>
-        <p class="muted hint">Vaje, ki to potrebujejo, zamenjam. Izbiro si zapomnim.</p>
-        <div class="fold" id="warn"><p class="note">Vaje za boleči del sem zamenjal z lažjimi. Ob hudi bolečini, oteklini ali če ne moreš stopiti na nogo ne vadi in pojdi k zdravniku.</p></div></section>
-      <section><h2>Vaje</h2><div id="list" class="card group"></div></section>`, true);
+      <button class="tune card" id="tune"><span>Prilagodi<small id="tunesum"></small></span>${icon('right')}</button>
+      <div class="fold" id="warn"><p class="note">Vaje za boleči del sem zamenjal z lažjimi. Ob hudi bolečini, oteklini ali če ne moreš stopiti na nogo ne vadi in pojdi k zdravniku.</p></div>
+      <section><h2>Vaje</h2><div id="list" class="card group"></div></section>
+      <section class="card"><h2>Telo ta teden</h2>${bodyMap()}</section>`, true);
 
     const svg = app.querySelector('.hero svg');
     const feature = () => {
@@ -259,11 +286,7 @@
     function update(animate) {
       s = current();
       shown = Math.min(shown, s.items.length - 1);
-      app.querySelectorAll('[data-tired]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.tired === '1') === check.tired));
-      app.querySelector('.seg').dataset.on = +check.tired;
-      app.querySelectorAll('[data-pain]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pain ? check.pain.includes(b.dataset.pain) : !check.pain.length));
-      app.querySelectorAll('[data-gear]').forEach(b => b.setAttribute('aria-pressed', !!state.missing?.includes(b.dataset.gear)));
-      app.querySelector('#warn').classList.toggle('open', !!check.pain.length);
+      sync();
       roll(app.querySelector('#dur'), clock(s.seconds));
       roll(app.querySelector('#cnt'), s.items.length);
       const list = app.querySelector('#list');
@@ -272,16 +295,35 @@
       on('[data-n]', b => preview(s.items[+b.dataset.n]));
       feature();
     }
-    on('[data-gear]', b => {
-      const g = b.dataset.gear, have = state.missing || []; buzz(8);
-      state.missing = have.includes(g) ? have.filter(x => x !== g) : have.concat(g);
-      save(); update(true);
-    });
-    on('[data-tired]', b => { buzz(8); check.tired = b.dataset.tired === '1'; update(true); });
-    on('[data-pain]', b => {
-      const p = b.dataset.pain; buzz(8);
-      check.pain = !p ? [] : check.pain.includes(p) ? check.pain.filter(x => x !== p) : check.pain.concat(p);
-      update(true);
+    // označi izbrano (v plošči, če je odprta) in povzetek na gumbu
+    function sync() {
+      app.querySelectorAll('[data-tired]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.tired === '1') === check.tired));
+      const seg = app.querySelector('.seg'); if (seg) seg.dataset.on = +check.tired;
+      app.querySelectorAll('[data-pain]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pain ? check.pain.includes(b.dataset.pain) : !check.pain.length));
+      app.querySelectorAll('[data-gear]').forEach(b => b.setAttribute('aria-pressed', !!state.missing?.includes(b.dataset.gear)));
+      app.querySelector('#warn').classList.toggle('open', !!check.pain.length);
+      app.querySelector('#tunesum').textContent = [check.tired ? 'Utrujen' : 'Počutje dobro', check.pain.length ? 'boli: ' + check.pain.join(', ') : 'nič ne boli', state.missing?.length ? 'manjka: ' + state.missing.join(', ') : ''].filter(Boolean).map(cap).join('. ');
+    }
+    on('#tune', () => {
+      const sheet = openSheet(`<header><h1>Prilagodi</h1></header>
+        <h2>Kako si danes?</h2><div class="seg" data-on="${+check.tired}"><i></i><button data-tired="0">Dobro</button><button data-tired="1">Utrujen</button></div>
+        <h2>Te kaj boli?</h2><div class="chips"><button data-pain="">Nič</button>${PAINS.map(p => `<button data-pain="${p}">${cap(p)}</button>`).join('')}</div>
+        <h2>Ti kaj manjka?</h2><div class="chips">${Object.keys(Plan.GEAR).map(g => `<button data-gear="${g}">${cap(g)}</button>`).join('')}</div>
+        <p class="muted hint">Vaje, ki to potrebujejo, zamenjam. Opremo si zapomnim.</p>`);
+      sheet.querySelector('.close').textContent = 'Končano';
+      const bind = (sel, fn) => sheet.querySelectorAll(sel).forEach(el => el.addEventListener('click', () => { buzz(8); fn(el); }));
+      bind('[data-gear]', b => {
+        const g = b.dataset.gear, have = state.missing || [];
+        state.missing = have.includes(g) ? have.filter(x => x !== g) : have.concat(g);
+        save(); update(true);
+      });
+      bind('[data-tired]', b => { check.tired = b.dataset.tired === '1'; update(true); });
+      bind('[data-pain]', b => {
+        const p = b.dataset.pain;
+        check.pain = !p ? [] : check.pain.includes(p) ? check.pain.filter(x => x !== p) : check.pain.concat(p);
+        update(true);
+      });
+      sync();
     });
     on('.peek', () => { buzz(8); shown = (shown + 1) % s.items.length; svg.classList.remove('swap'); void svg.getBoundingClientRect(); svg.classList.add('swap'); feature(); });
     on('#start', () => { buzz(20); run ? play(run.session, run) : play(current()); });
@@ -290,16 +332,16 @@
   }
 
   /* predogled vaje: plošča od spodaj, zapre se s potegom navzdol ali gumbom */
-  function preview(item) {
-    const ex = EX[item.id], sheet = document.createElement('dialog');
+  function openSheet(content) {
+    const sheet = document.createElement('dialog');
     sheet.className = 'sheet';
-    sheet.innerHTML = `<b class="grip"></b>${stage(ex.name)}<header><h1>${ex.name}</h1><p class="muted">${doseText(item)}</p></header><p>${ex.cue}</p><button class="primary">Zapri</button>`;
+    sheet.innerHTML = `<b class="grip"></b>${content}<button class="primary close">Zapri</button>`;
     app.appendChild(sheet);
     const close = () => {
       sheet.classList.add('out');
       setTimeout(() => { sheet.close(); sheet.remove(); }, still() ? 0 : 220);
     };
-    sheet.querySelector('button').addEventListener('click', close);
+    sheet.querySelector('.close').addEventListener('click', close);
     sheet.addEventListener('click', e => { if (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top) close(); });
     sheet.addEventListener('cancel', e => { e.preventDefault(); close(); });
     let y0 = null;
@@ -308,7 +350,18 @@
     sheet.addEventListener('touchend', e => { if (y0 != null && e.changedTouches[0].clientY - y0 > 90) close(); else sheet.style.translate = ''; });
     sheet.showModal();
     buzz(8);
+    return sheet;
+  }
+  function preview(item) {
+    const ex = EX[item.id];
+    const sheet = openSheet(`${stage(ex.name)}<header><h1>${ex.name}</h1><p class="muted">${doseText(item)}</p></header><p>${ex.cue}</p>`);
     demo(ex, sheet.querySelector('svg'));
+  }
+  // kaj je bilo ali bo na izbrani dan v tednu
+  function daySheet(key) {
+    const day = dayData(key);
+    const sheet = openSheet(`<header><p class="muted">${cap(longDate(fromIso(key)))}</p><h1>${day.title}</h1></header>${day.info}${day.items.length ? exerciseList(day.items) : ''}`);
+    sheet.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => preview(day.items[+b.dataset.n])));
   }
 
   /* koledar */
@@ -334,8 +387,8 @@
       <section class="card"><div class="head"><button class="quiet" data-move="-1" aria-label="Prejšnji mesec">${icon('left')}</button><h2>${cap(month.toLocaleDateString('sl-SI', { month: 'long', year: 'numeric' }))}</h2><button class="quiet" data-move="1" aria-label="Naslednji mesec">${icon('right')}</button></div>
         <div class="cal">${['po', 'to', 'sr', 'če', 'pe', 'so', 'ne'].map(x => `<span>${x}</span>`).join('')}${'<span></span>'.repeat(blank)}${cells}</div>
         <p class="legend">${CATS.map((n, i) => `<span><i class="c${i}"></i>${n}</span>`).join('')}<span><i class="missed"></i>Izpuščeno</span></p></section>
-      <dl class="stats"><div><dt>Vadb</dt><dd class="num" data-roll="${count}"></dd></div><div><dt>Minut</dt><dd class="num" data-roll="${mins}"></dd></div><div><dt>Delovnih dni</dt><dd class="num">${due ? Math.min(100, Math.round(workDone / due * 100)) + ' %' : '–'}</dd></div></dl>
-      <section id="day"></section>`, true);
+      <dl class="strip card"><div><dt>Vadb</dt><dd class="num" data-roll="${count}"></dd></div><div><dt>Minut</dt><dd class="num" data-roll="${mins}"></dd></div><div><dt>Delovnih dni</dt><dd class="num">${due ? Math.min(100, Math.round(workDone / due * 100)) + ' %' : '–'}</dd></div></dl>
+      <section id="day" class="card"></section>`, true);
     on('[data-move]', b => { buzz(8); month = new Date(y, m + Number(b.dataset.move), 1); calendar(); app.querySelector('.cal').classList.add(b.dataset.move === '1' ? 'from-right' : 'from-left'); });
     on('[data-date]', b => {
       buzz(8); picked = b.dataset.date;
@@ -345,20 +398,17 @@
     dayDetail();
   }
 
+  function dayData(key) {
+    const d = fromIso(key), e = state.log[key], planDay = d.getDay();
+    if (e) return { title: e.day, items: (e.items || []).filter(i => EX[i.id]),
+      info: `<p>Opravljeno, <span class="num">${e.min}</span> min</p><p class="muted">Počutje: ${e.tired ? 'utrujen' : 'dobro'}. Bolečine: ${e.pain?.length ? e.pain.filter(p => PAINS.includes(p)).join(', ') : 'brez'}.${FEEL[e.feel] ? ' Težavnost: ' + FEEL[e.feel] + '.' : ''}</p>` };
+    if (planDay === 0) return { title: 'Prost dan', items: [], info: '<p class="muted">Ta dan ni vadbe.</p>' };
+    const s = sessionFor(d, planDay, { pain: [], tired: false });
+    return { title: s.title, items: s.items, info: `<p>${key >= iso(today()) ? 'Načrtovano' : 'Ni opravljeno'}, <span class="num">${clock(s.seconds)}</span> min</p>` };
+  }
   function dayDetail() {
-    const box = app.querySelector('#day'), d = fromIso(picked), e = state.log[picked], title = cap(longDate(d));
-    const planDay = d.getDay();
-    let items = null, info;
-    if (e) {
-      items = (e.items || []).filter(i => EX[i.id]);
-      info = `<p>${e.day}, <span class="num">${e.min}</span> min</p><p class="muted">Počutje: ${e.tired ? 'utrujen' : 'dobro'}. Bolečine: ${e.pain?.length ? e.pain.map(p => PAINS.includes(p) ? p : '').join(', ') : 'brez'}.${FEEL[e.feel] ? ' Težavnost: ' + FEEL[e.feel] + '.' : ''}</p>`;
-    } else if (planDay === 0) info = '<p class="muted">Prost dan.</p>';
-    else {
-      const s = sessionFor(d, planDay, { pain: [], tired: false });
-      items = s.items;
-      info = `<p>${d > today() || picked === iso(today()) ? 'Načrtovano' : 'Ni opravljeno'}: ${s.title}, <span class="num">${clock(s.seconds)}</span> min</p>`;
-    }
-    box.innerHTML = `<h2>${title}</h2>${info}${items?.length ? `<ul class="plain">${items.map(i => `<li><span>${EX[i.id].name}</span><small>${doseText(i)}</small></li>`).join('')}</ul>` : ''}`;
+    const day = dayData(picked);
+    app.querySelector('#day').innerHTML = `<h2>${cap(longDate(fromIso(picked)))}</h2><p>${day.title}</p>${day.info}${day.items.length ? `<ul class="plain">${day.items.map(i => `<li><span>${EX[i.id].name}</span><small>${doseText(i)}</small></li>`).join('')}</ul>` : ''}`;
   }
 
   /* napredek */
@@ -409,7 +459,7 @@
     const totals = CATS.map((_, c) => ({ min: all.filter(e => catOf(e.day) === c).reduce((a, e) => a + (e.min || 0), 0), n: all.filter(e => catOf(e.day) === c).length }));
     const most = Math.max(1, ...totals.map(t => t.min));
     render('progress', `<header><h1>Napredek</h1></header>
-      <section class="lead"><p class="muted">Ta teden</p><p class="figure num"><span data-roll="${now.min}"></span><small>min</small></p><p class="muted num">Prejšnji teden: ${prev.min} min</p></section>
+      <section class="lead card"><p class="muted">Ta teden</p><p class="figure num"><span data-roll="${now.min}"></span><small>min</small></p><p class="muted num">Prejšnji teden: ${prev.min} min</p></section>
       <section class="card"><div class="head"><h2>Minute po tednih</h2><span class="muted key"><i></i>cilj 60 min</span></div>
         <div class="range">${[4, 8, 12].map(n => `<button data-span="${n}" aria-pressed="${n === span}">${n === 4 ? '4 tedni' : n + ' tednov'}</button>`).join('')}</div>
         <div id="readout" class="readout num"></div>${weekChart(weeks, -1)}</section>
@@ -426,7 +476,7 @@
         <button id="copy">Kopiraj podatke</button>
         <details><summary>Obnovi iz kopije</summary><label>Prilepi kopijo<textarea id="paste" rows="3"></textarea></label><button id="restore">Obnovi</button></details>
         <p id="msg" role="status" class="muted"></p></section>
-      <details><summary>Kako deluje program</summary><p>Vsak dan ima svoj poudarek. Vaje se zamenjajo na 4 tedne, količina pa znotraj sklopa raste. Med vadbo bolečina ne sme preseči 5 od 10 in se mora do jutra umiriti. Aplikacija ne nadomešča pregleda pri fizioterapevtu.</p></details>`, true);
+      <details class="card"><summary>Kako deluje program</summary><p>Vsak dan ima svoj poudarek. Vaje se zamenjajo na 4 tedne, količina pa znotraj sklopa raste. Med vadbo bolečina ne sme preseči 5 od 10 in se mora do jutra umiriti. Aplikacija ne nadomešča pregleda pri fizioterapevtu.</p></details>`, true);
     const read = i => {
       const w = weeks[i];
       app.querySelector('#readout').innerHTML = `<strong>${dm(w.from)} do ${dm(addDays(w.from, 6))}: ${w.min} min, vadb: ${w.n}</strong><span>${w.by.map((v, c) => v ? `<em><i class="c${c}"></i>${CATS[c]} ${v}</em>` : '').join('') || 'Ta teden ni vadb'}</span>`;
@@ -508,14 +558,33 @@
 
     const bars = [...app.querySelectorAll('.segments i')];
     const keep = () => { try { localStorage.setItem(RUN, JSON.stringify({ date: iso(today()), session, k, t, active, check, pct: Math.floor((before(k) + t) / total * 100) })); } catch (e) {} };
-    leave = () => { keep(); cancelAnimationFrame(raf); lock?.release?.(); leave = stop = null; home(); };
+    leave = () => { cancelCount(); keep(); cancelAnimationFrame(raf); lock?.release?.(); leave = stop = null; home(); };
     on('#quit', () => history.state?.play ? history.back() : leave());
     // nova ikona priskoči na mesto, okrog gumba se razširi obroč
     const swapIcon = (b, name) => { b.innerHTML = icon(name); tap(b); };
     on('#snd', b => { sound = !sound; b.setAttribute('aria-pressed', sound); swapIcon(b, sound ? 'sound' : 'mute'); buzz(8); });
     const setPaused = value => { paused = value; const b = $('pause'); swapIcon(b, paused ? 'play' : 'pause'); b.setAttribute('aria-label', paused ? 'Nadaljuj' : 'Premor'); last = performance.now(); if (!paused) keepAwake(); else keep(); };
-    on('#pause', () => { buzz(12); setPaused(!paused); });
-    stop = () => { if (!paused) setPaused(true); else keep(); }; // zapreš telefon ali greš v drugo aplikacijo
+    let counting = null;
+    const cancelCount = () => { if (!counting) return false; clearTimeout(counting.timer); counting.box.remove(); counting = null; return true; };
+    function countIn() {
+      cancelCount();
+      const box = document.createElement('button');
+      box.className = 'count'; box.setAttribute('aria-label', 'Prekliči in ostani na pavzi');
+      box.innerHTML = `<span>Pripravi se</span><b class="num" aria-live="assertive"></b><span>${EX[steps[k].item.id].name}</span>`;
+      box.addEventListener('click', cancelCount);
+      app.appendChild(box);
+      counting = { box, timer: 0 };
+      (function tick(n) {
+        if (!counting || !box.isConnected) return;
+        if (!n) { cancelCount(); beep(880, 250); buzz(60); setPaused(false); return; }
+        const num = box.querySelector('b');
+        num.textContent = n; beep(520, 120); buzz(25);
+        if (!still()) num.animate([{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        counting.timer = setTimeout(tick, 1000, n - 1);
+      })(3);
+    }
+    on('#pause', () => { buzz(12); if (cancelCount()) return; paused ? countIn() : setPaused(true); });
+    stop = () => { cancelCount(); if (!paused) setPaused(true); else keep(); }; // zapreš telefon ali greš v drugo aplikacijo
     on('#next', b => { tap(b, 4); buzz(8); if (k + 1 >= steps.length) return finish(); jump(k + 1); });
     on('#prev', b => { tap(b, -4); buzz(8);
       const first = steps.findIndex(s => s.item === steps[k].item);
@@ -588,6 +657,7 @@
       if (Math.floor(active) !== kept) { kept = Math.floor(active); keep(); }
       raf = requestAnimationFrame(loop);
     })(last);
+    if (resume) { setPaused(true); countIn(); } // nadaljevanje: najprej 3, 2, 1
   }
 
   function done(session, minutes) {

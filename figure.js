@@ -74,6 +74,8 @@
     let back = '';
     if (ex.view === 'top') { // blazina pove, da gledamo ležečo figuro od zgoraj
       back = `<rect class="mat" x="${f(x + w * .22)}" y="${f(y + h * .03)}" width="${f(w * .56)}" height="${f(h * .94)}" rx="12"/>`;
+    } else if (ex.mat) { // ležeče vaje: blazina namesto peska
+      back = `<rect class="mat floor-mat" x="${f(x + w * .04)}" y="${GROUND - 3}" width="${f(w * .92)}" height="11" rx="5"/>`;
     } else {
       back = `<path class="floor" d="M16 ${GROUND + 5}H304"/>`;
       for (let i = 0; i < 26; i++) back += `<circle class="grain" cx="${20 + i * 11 + (i * 7) % 5}" cy="${GROUND + 11 + (i * 13) % 8}" r="1.2"/>`;
@@ -141,7 +143,7 @@
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
     if (ex.view !== 'top') ys.push(GROUND + 14);
     const x0 = Math.min(...xs) - 16, x1 = Math.max(...xs) + 16, y0 = Math.min(...ys) - 14, y1 = Math.max(...ys) + 8;
-    const w = Math.max(x1 - x0, (y1 - y0) * 1.28, 240), h = w / 1.28;
+    const w = Math.max(x1 - x0, (y1 - y0) * 1.28, ex.mat ? 205 : 240), h = w / 1.28;
     const top = ex.view === 'top' ? (y0 + y1 - h) / 2 : y1 - h + Math.max(0, h - (y1 - y0)) * .25;
     return ex._vb = [(x0 + x1) / 2 - w / 2, top, w, h].map(f).join(' ');
   }
