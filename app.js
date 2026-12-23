@@ -26,6 +26,7 @@
       if (snap.exists) {
         const r = snap.data();
         state.log = Object.assign({}, r.log, state.log);
+        state.diary = Object.assign({}, r.diary, state.diary);
         for (const k of ['theme', 'sound', 'vibe', 'rest', 'diff', 'disliked', 'missing']) if (state[k] === undefined && r[k] !== undefined) state[k] = r[k];
         if (r.start < state.start) state.start = r.start;
         if (!Object.keys(state.log).some(k => k === iso(new Date()))) state.level = r.level || 0;
@@ -44,7 +45,51 @@
   if (history.state) history.replaceState(null, ''); // po ponovnem nalaganju začnemo čisto
   const today = () => new Date();
   const dayNo = () => chosenDay ?? today().getDay();
-  const sessionFor = (date, day, chk) => Plan.build(day, Plan.position(fromIso(state.start), date), state.level + 2 * (state.diff || 0), { ...chk, missing: state.missing || [], disliked: state.disliked || [] });
+  const sessionFor = (date, day, chk) => Plan.build(day, Plan.position(fromIso(state.start), date), state.level + 2 * (state.diff || 0), { ...chk, missing: state.missing || [], disliked: state.disliked || [], ease: Object.keys(eased(date)) });
+  /* dnevnik bolečine: ocena 0 do 10 po delih telesa; tri zapisi zapored s 4 ali več olajšajo ta del za en teden */
+  const HURT = 4;
+  function eased(date) {
+    const out = {}, days = Object.keys(state.diary || {}).sort().filter(k => k <= iso(date));
+    for (const part of PAINS) for (let i = 2; i < days.length; i++) {
+      const three = days.slice(i - 2, i + 1), last = fromIso(three[2]);
+      if (three.every(k => state.diary[k][part] >= HURT) && Math.round((last - fromIso(three[0])) / 864e5) <= 4 && date < addDays(last, 7)) out[part] = addDays(last, 6);
+    }
+    return out;
+  }
+  const painForm = () => { const now = state.diary?.[iso(today())] || {}; return `<div class="pains">${PAINS.map(p => `<label><span>${cap(p)}</span><output class="num"></output><input type="range" min="0" max="10" value="${now[p] || 0}" data-part="${p}" aria-label="${cap(p)}, bolečina od 0 do 10"><small class="num" aria-hidden="true"><i>0</i><i>5</i><i>10</i></small></label>`).join('')}</div><p class="muted hint" data-advice></p>`; };
+  // zapiše trenutne vrednosti drsnikov za danes
+  function writePain(root) {
+    const row = {};
+    root.querySelectorAll('[data-part]').forEach(i => { row[i.dataset.part] = Number(i.value); });
+    state.diary = { ...state.diary, [iso(today())]: row };
+    save();
+  }
+  // barva in beseda povesta stopnjo
+  function grade(input) {
+    const v = Number(input.value), level = !v ? 0 : v < 4 ? 1 : v < 7 ? 2 : 3;
+    input.parentElement.dataset.level = level;
+    input.style.setProperty('--p', v * 10 + '%');
+    input.style.setProperty('--f', v / 10);
+    input.previousElementSibling.innerHTML = `${['Ne boli', 'Blaga', 'Zmerna', 'Močna'][level]}<b>${v}</b>`;
+  }
+  function bindPain(root) {
+    const advise = () => { root.querySelector('[data-advice]').textContent = [...root.querySelectorAll('[data-part]')].some(i => i.value >= 7) ? 'Pri tako močni bolečini ne vadi tega dela in pojdi k zdravniku ali fizioterapevtu.' : '0 pomeni nič, 10 najhujše.'; };
+    root.querySelectorAll('[data-part]').forEach(i => {
+      grade(i);
+      i.addEventListener('input', () => { const was = i.parentElement.dataset.level; grade(i); if (i.parentElement.dataset.level !== was) buzz(8); advise(); });
+      i.addEventListener('change', () => writePain(root));
+    });
+    advise();
+  }
+  // zadnjih 28 dni, vsak del v svoji vrstici
+  function painRows() {
+    const days = [...Array(28)].map((_, i) => state.diary?.[iso(addDays(today(), i - 27))]);
+    if (!Object.keys(state.diary || {}).length) return '<p class="muted">Po vadbi oceni, koliko boli, in tu boš videl, ali se stanje izboljšuje.</p>';
+    return PAINS.map(p => {
+      const last = [...days].reverse().find(d => d);
+      return `<div class="painrow"><span>${cap(p)}</span><svg viewBox="0 0 168 32" preserveAspectRatio="none" aria-hidden="true">${days.map((d, i) => d ? `<rect class="${d[p] >= HURT ? 'high' : ''}" x="${i * 6}" y="${30 - d[p] * 3}" width="4" height="${d[p] * 3 + 2}" rx="1"/>` : '').join('')}</svg><b class="num">${last ? last[p] + '/10' : '–'}</b></div>`;
+    }).join('') + '<p class="muted hint">Zadnjih 28 dni. Oranžno je 4 ali več.</p>';
+  }
   const current = () => sessionFor(today(), dayNo(), check);
   const addDays = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; };
   const monday = d => addDays(d, -((d.getDay() + 6) % 7));
@@ -94,7 +139,9 @@
     app.classList.remove('resting');
     app.classList.remove('enter');
     if (changed) {
-      app.style.setProperty('--dx', tabs && idx !== from ? (idx > from ? '24px' : '-24px') : '0px');
+      const side = tabs && idx !== from;
+      app.classList.toggle('side', !!side);
+      app.style.setProperty('--dx', side ? (idx > from ? '20px' : '-20px') : '0px');
       [...app.children].forEach((el, i) => el.style.setProperty('--n', Math.min(i, 5)));
       void app.offsetWidth;
       app.classList.add('enter');
@@ -195,11 +242,6 @@
   }
 
   /* danes */
-  function doseText(item) {
-    const ex = EX[item.id];
-    const amount = ex.kind === 'reps' ? `${item.n} ponovitev` : `${item.n} s`;
-    return `${item.sets} × ${amount}${ex.sides === 2 ? ', vsaka stran' : ''}`;
-  }
   const thumb = id => { const svg = {}; Figure.draw(svg, EX[id], 1); return `<svg class="thumb" viewBox="${svg.vb}" aria-hidden="true">${svg.innerHTML}</svg>`; };
   const exerciseList = items => `<ol class="list">${items.map((i, n) => `<li><button data-n="${n}">${thumb(i.id)}<span>${EX[i.id].name}<small>${doseText(i)}</small></span><em class="num">${clock(Plan.itemSec(i))}</em></button></li>`).join('')}</ol>`;
 
@@ -308,6 +350,7 @@
         <button class="primary" id="start">${run ? `Nadaljuj vadbo, ${run.pct} %` : isDone ? 'Ponovi vadbo' : 'Začni vadbo'}</button>${run ? '<button class="again" id="again">Začni znova</button>' : ''}</section>
       <section class="card"><h2>Ta teden</h2>${rings()}${weekStrip()}</section>
       ${isDone ? '<p class="note">Današnja vadba je opravljena.</p>' : ''}
+      ${Object.entries(eased(today())).map(([part, until]) => `<p class="note">${cap(part)}: bolečina tri dni zapored, zato ta del do ${dm(until)} obremenim manj. Če ne popusti, pojdi k fizioterapevtu.</p>`).join('')}
       <button class="tune card" id="tune"><span>Prilagodi<small id="tunesum"></small></span>${icon('right')}</button>
       <div class="fold" id="warn"><p class="note">Vaje za boleči del sem zamenjal z lažjimi. Ob hudi bolečini, oteklini ali če ne moreš stopiti na nogo ne vadi in pojdi k zdravniku.</p></div>
       <section><h2>Vaje</h2><div id="list" class="card group"></div></section>
@@ -360,9 +403,10 @@
   }
 
   /* plošča od spodaj: zapre se z gumbom, potegom navzdol, dotikom ob strani ali gumbom Nazaj na telefonu */
-  function openSheet(content) {
+  function openSheet(content, cat = app.dataset.cat) {
     const sheet = document.createElement('dialog');
     sheet.className = 'sheet';
+    sheet.dataset.cat = cat || 0;
     sheet.tabIndex = -1;
     sheet.innerHTML = `<b class="grip"></b>${content}<button class="primary close">Zapri</button>`;
     app.appendChild(sheet);
@@ -403,9 +447,9 @@
   }
   const dislike = (id, on) => { state.disliked = (state.disliked || []).filter(x => x !== id).concat(on ? id : []); save(); };
   // changed: osveži plan pod ploščo, ko jo zapreš
-  function preview(item, changed) {
+  function preview(item, changed, cat) {
     const ex = EX[item.id], was = !!state.disliked?.includes(item.id);
-    const sheet = openSheet(`${stage(ex.name)}<header><h1>${ex.name}</h1><p class="muted">${doseText(item)}</p></header><p>${ex.cue}</p>${changed ? '<button id="dislike"></button><p class="muted hint" id="dnote" role="status"></p>' : ''}`);
+    const sheet = openSheet(`${stage(ex.name)}<header><h1>${ex.name}</h1><p class="muted">${doseText(item)}</p></header><p>${ex.cue}</p>${changed ? '<button id="dislike"></button><p class="muted hint" id="dnote" role="status"></p>' : ''}`, cat);
     demo(ex, sheet.querySelector('svg'));
     if (!changed) return;
     const button = sheet.querySelector('#dislike');
@@ -422,14 +466,14 @@
   function daySheet(key) {
     let day = dayData(key);
     const show = day.items[Math.min(3, day.items.length - 1)];
-    const sheet = openSheet(`<header><p class="muted">${cap(longDate(fromIso(key)))}</p><h1>${day.title}</h1></header>${day.info}${show ? stage(EX[show.id].name) + exerciseList(day.items) : ''}`);
+    const sheet = openSheet(`<header><p class="muted">${cap(longDate(fromIso(key)))}</p><h1>${day.title}</h1></header>${day.info}${show ? stage(EX[show.id].name) + exerciseList(day.items) : ''}`, catOf(day.title));
     if (show) demo(EX[show.id], sheet.querySelector('.stage svg'));
     const bind = () => sheet.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => preview(day.items[+b.dataset.n], () => {
       day = dayData(key);
       const list = sheet.querySelector('.list');
       list.outerHTML = exerciseList(day.items);
       bind();
-    })));
+    }, sheet.dataset.cat)));
     bind();
   }
 
@@ -477,8 +521,9 @@
   }
   function dayDetail() {
     const day = dayData(picked), box = app.querySelector('#day');
+    box.dataset.cat = catOf(day.title);
     box.innerHTML = `<h2>${cap(longDate(fromIso(picked)))}</h2><p>${day.title}</p>${day.info}${day.items.length ? exerciseList(day.items) : ''}`;
-    box.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => preview(day.items[+b.dataset.n], dayDetail)));
+    box.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => preview(day.items[+b.dataset.n], dayDetail, box.dataset.cat)));
   }
 
   /* napredek */
@@ -535,6 +580,7 @@
         <div id="readout" class="readout num"></div>${weekChart(weeks, -1)}</section>
       <dl class="strip card"><div><dt>Trenutni niz</dt><dd class="num" data-roll="${s.now}"></dd></div><div><dt>Najdaljši niz</dt><dd class="num" data-roll="${s.best}"></dd></div><div><dt>Vseh vadb</dt><dd class="num" data-roll="${all.length}"></dd></div></dl>
       <section class="card"><h2>Kaj si treniral</h2>${totals.map((t, c) => `<div class="focus"><span><i class="c${c}"></i>${CATS[c]}</span><span class="muted num">vadb: ${t.n}, ${t.min} min</span><b><em class="c${c}" style="transform:scaleX(${t.min / most})"></em></b></div>`).join('')}</section>
+      <section class="card"><h2>Dnevnik bolečine</h2>${painRows()}<button id="pain">Vpiši za danes</button></section>
       <section class="card"><h2>Test ravnotežja in moči</h2>
         <p class="muted">${!last ? 'Testa še ni. Naredi prvega ta teden.' : wait > 0 ? `Naslednji test čez ${wait} dni.` : 'Čas je za nov test.'}</p>
         ${trend('Ravnotežje, zaprte oči', tests.map(t => t.bal), 's')}${trend('Dvigi na prste na eni nogi', tests.map(t => t.calf), 'ponovitev')}
@@ -551,6 +597,13 @@
     read(Math.max(0, weeks.map(w => w.min > 0).lastIndexOf(true)));
     app.querySelectorAll('.col').forEach(g => ['click', 'focus'].forEach(ev => g.addEventListener(ev, () => { buzz(8); read(Number(g.dataset.week)); })));
     on('[data-span]', b => { buzz(8); const y = window.scrollY; span = Number(b.dataset.span); progressView(); window.scrollTo(0, y); app.querySelector('.chart.big').classList.add('regrow'); });
+    on('#pain', () => {
+      const sheet = openSheet(`<header><h1>Kako boli danes?</h1></header>${painForm()}`);
+      sheet.querySelector('.close').textContent = 'Shrani';
+      bindPain(sheet);
+      sheet.querySelector('.close').addEventListener('click', () => writePain(sheet));
+      sheet.addEventListener('close', () => { if (screen === 'progress') progressView(); });
+    });
     app.querySelector('#test').addEventListener('submit', e => {
       e.preventDefault();
       const row = { date: iso(today()) };
@@ -560,7 +613,7 @@
   }
 
   /* nastavitve */
-    function applyPrefs() {
+  function applyPrefs() {
     const root = document.documentElement, theme = state.theme === 'light' || state.theme === 'dark' ? state.theme : null;
     theme ? root.dataset.theme = theme : delete root.dataset.theme;
     const dark = theme ? theme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -621,9 +674,10 @@
       try {
         const r = JSON.parse(await file.files[0].text());
         if (!r || typeof r.log !== 'object' || !/^\d{4}-\d\d-\d\d$/.test(r.start)) throw 0;
-        const log = {};
+        const log = {}, diary = {};
+        for (const [k, v] of Object.entries(r.diary || {})) if (/^\d{4}-\d\d-\d\d$/.test(k)) diary[k] = Object.fromEntries(PAINS.map(p => [p, Math.min(10, Math.max(0, Number(v[p]) || 0))]));
         for (const [k, v] of Object.entries(r.log)) if (/^\d{4}-\d\d-\d\d$/.test(k)) log[k] = { min: Number(v.min) || 0, day: String(v.day || '').replace(/[<>&"]/g, ''), tired: !!v.tired, pain: PAINS.filter(p => v.pain?.includes(p)), feel: Number(v.feel), items: (v.items || []).filter(i => EX[i.id]).map(i => ({ id: i.id, sets: Number(i.sets), n: Number(i.n) })) };
-        state = { theme: state.theme || r.theme, sound: state.sound ?? r.sound, vibe: state.vibe ?? r.vibe, rest: state.rest || r.rest, diff: Number(state.diff ?? r.diff) || 0, disliked: (state.disliked || r.disliked || []).filter(id => EX[id]), missing: Object.keys(Plan.GEAR).filter(g => (state.missing || r.missing || []).includes(g)), start: r.start < state.start ? r.start : state.start, level: Number(r.level) || 0, log: Object.assign(log, state.log), tests: state.tests.length >= (r.tests || []).length ? state.tests : r.tests.map(t => ({ date: /^\d{4}-\d\d-\d\d$/.test(t.date) ? t.date : iso(today()), bl: Number(t.bl), br: Number(t.br), cl: Number(t.cl), cr: Number(t.cr) })) };
+        state = { theme: state.theme || r.theme, sound: state.sound ?? r.sound, vibe: state.vibe ?? r.vibe, rest: state.rest || r.rest, diff: Number(state.diff ?? r.diff) || 0, disliked: (state.disliked || r.disliked || []).filter(id => EX[id]), missing: Object.keys(Plan.GEAR).filter(g => (state.missing || r.missing || []).includes(g)), start: r.start < state.start ? r.start : state.start, level: Number(r.level) || 0, log: Object.assign(log, state.log), diary: Object.assign(diary, state.diary), tests: state.tests.length >= (r.tests || []).length ? state.tests : r.tests.map(t => ({ date: /^\d{4}-\d\d-\d\d$/.test(t.date) ? t.date : iso(today()), bl: Number(t.bl), br: Number(t.br), cl: Number(t.cl), cr: Number(t.cr) })) };
         applyPrefs(); save(); msg('Obnovljeno. Pritisni Končano.');
       } catch (e) { msg('To ni kopija te aplikacije. Izberi datoteko jutro12-kopija.'); }
       file.value = '';
@@ -796,11 +850,14 @@
     const week = before < 5 && weekCount() === 5;
     if (!week) buzz([40, 60, 40]);
     render('done', `<svg class="tick" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="36" pathLength="1"/><path d="m25 41 10 10 21-22" pathLength="1"/></svg><header><h1>${week ? 'Teden zaključen' : 'Opravljeno'}</h1><p class="muted">${session.title}, <span class="num" data-roll="${minutes}"></span> min. Niz: <span class="num" data-roll="${streaks().now}"></span></p></header>${weekStrip()}
+      <section class="card"><h2>Te kaj boli?</h2>${painForm()}</section>
       <section><h2>Kako težko je bilo?</h2><p class="muted">Glede na odgovor prilagodim naslednje vadbe.</p></section>
       <div class="bottom"><button data-r="1">Prelahko</button><button class="primary" data-r="0">Ravno prav</button><button data-r="-1">Pretežko</button></div>`);
     app.querySelector('.week .today')?.classList.add('fresh');
     if (week) { app.querySelectorAll('.week .done').forEach((d, i) => d.style.setProperty('--n', i)); app.querySelector('.week').classList.add('full'); celebrate(); }
+    bindPain(app);
     on('[data-r]', b => {
+      writePain(app);
       state.level = Math.max(-2, Math.min(3, state.level + Number(b.dataset.r)));
       state.log[key].feel = Number(b.dataset.r);
       save(); buzz(12); home();

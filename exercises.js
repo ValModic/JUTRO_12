@@ -62,15 +62,15 @@
   ex('zadnja_peta', 'Drsenje s petami', 'V mostu počasi iztegni noge in jih povleci nazaj. Boki ostanejo gor.', reps(8, 2, [3, 0, 2, 0], {
     A: P(292, [106, -5, 90], [80, 85], null, null, 270), B: P(282, [95, 70, 150], [80, 85], null, null, 270), anchor: ['sh', 106, 218], areas: ['koleno'], hl: ['legN', 'torso'] }));
   ex('skoljka', 'Školjka z elastiko', 'Leže na boku, pete skupaj, odpri zgornje koleno. Medenica miruje.', reps(14, 2, [1.5, 1, 1.5, 0], {
-    sides: 2, A: P(268, [82, -82, -82], [95, 95], null, null, 262), B: P(268, [120, -75, -75], [95, 95], [82, -82, -82], null, 262), anchor: ['hip', 150, 214], props: [['band', 'kneeN', 'kneeF']] }));
+    sides: 2, anchor: ['hip', 150, 214] }));
   ex('odmik_leze', 'Dvig noge leže na boku', 'Zgornja noga raven, rahlo za trupom. Dvigni in počasi spusti.', reps(12, 2, [1.5, .5, 2, 0], {
-    sides: 2, A: P(268, [92, 92, 92], [95, 95], null, null, 262), B: P(268, [130, 130, 130], [95, 95], [92, 92, 92], null, 262), anchor: ['hip', 140, 216] }));
+    sides: 2, anchor: ['hip', 140, 216] }));
   ex('bocni_hoja', 'Stranska hoja z elastiko', 'Rahel počep, elastika nad koleni. Majhni koraki, napetost ostane.', hold(35, 2, {
     view: 'front', A: P(180, [22, 0, 70], [30, -60], [-22, 0, -70], [-30, 60]), B: P(180, [38, 8, 70], [30, -60], [-22, 0, -70], [-30, 60]), anchor: ['ankF', 128, 216], beat: 1, props: [['band', 'kneeN', 'kneeF']], hl: ['legN', 'legF'] }));
 
   /* Kopenhagenska in trup */
   ex('primikalke', 'Stisk žoge med koleni', 'Leže na hrbtu stisni žogo ali blazino med koleni.', hold(20, 3, {
-    A: P(270, [140, 15, 90], [88, 88], null, null, 270), B: P(270, [138, 12, 90], [88, 88], null, null, 270), anchor: ['ankN', 204, 221], props: [['ball', 'kneeN']] }));
+    props: [['ball', 'kneeN']] }));
   ex('kopenhagen', 'Kopenhagenska deska s kolenom', 'Zgornje koleno na klopi, dvigni boke v ravno črto.', hold(15, 2, {
     sides: 2, A: P(100, [-70, -90, -90], [0, 90], [-55, -75, -75], [0, 0]), B: P(105, [-85, -90, -90], [0, 90], [-65, -80, -80], [180, 180]), anchor: ['elbN', 220, 222], props: [['bench', 80, 196, 40]], hl: ['legN', 'torso'] }));
 
@@ -114,7 +114,7 @@
   ex('veslanje', 'Veslanje z utežjo', 'Trup nagnjen, hrbet raven, komolec ob telesu nazaj.', reps(10, 2, [1.5, 1, 2, 0], {
     sides: 2, A: P(115, [25, -15, 90], [0, 0], null, [60, 20]), B: P(115, [25, -15, 90], [-70, 10], null, [60, 20]), props: [['db', 'handN']], areas: ['križ'], hl: ['armN'] }));
   ex('yt', 'Y in T leže na trebuhu', 'Čelo nizko. Roke dvigni v črko Y s palci gor.', reps(8, 2, [1.5, 1.5, 1.5, .5], {
-    A: P(92, [-90, -90, -90], [92, 92]), B: P(97, [-90, -90, -90], [115, 115]), anchor: ['hip', 140, 217], areas: ['rama'], hl: ['armN', 'armF'] }));
+    areas: ['rama'], hl: ['armN', 'armF'] }));
   ex('skleca_plus', 'Potisk lopatic v opori', 'Roke iztegnjene. Lopatici spusti skupaj, nato ju razmakni.', reps(10, 2, [1.5, .5, 1.5, .5], {
     A: P(101, [-68, -68, 0], [0, 0]), B: P(109, [-68, -68, 0], [0, 0]), anchor: ['handN', 226, 222], areas: ['rama'], hl: ['torso', 'armN'] }));
   ex('skleca_kolena', 'Skleca s kolen', 'Telo v ravni črti, komolci rahlo ob telesu.', reps(8, 2, [2, .5, 1.5, 0], {
@@ -124,7 +124,7 @@
   ex('dvig_scap', 'Dvig rok v ravnini lopatice', 'Palci gor, do višine ramen. Ramena ne gredo k ušesom.', reps(10, 2, [2, .5, 2.5, 0], {
     view: 'front', anchor: FFEET, A: FRONT, B: P(180, [6, 4, 70], [95, 95], [-6, -4, -70], [-95, -95]), props: [['db', 'handN'], ['db', 'handF']], areas: ['rama'], hl: ['armN', 'armF'] }));
   ex('spalec', 'Razteg zadnje rame leže', 'Leže na boku nežno potisni podlaket proti tlom. Brez bolečine.', hold(25, 1, {
-    sides: 2, A: P(268, [80, -80, -80], [90, 180], null, [260, 260], 262), B: P(268, [80, -80, -80], [90, 110], null, [260, 260], 262), anchor: ['hip', 170, 214], areas: ['rama'], hl: ['armN'] }));
+    sides: 2, areas: ['rama'], hl: ['armN'] }));
 
   /* trup */
   ex('dead_bug', 'Dead bug', 'Ledveni del pritisnjen ob tla. Izmenično iztegni nasprotno roko in nogo.', reps(10, 2, [2, .5, 1.5, 0], {
@@ -151,7 +151,7 @@
   ex('otrok', 'Položaj otroka', 'Zadnjica proti petam, roke daleč naprej, dihaj.', hold(40, 1, {
     A: P(105, [0, -90, -90], [0, 0]), B: P(93, [68, -90, -90], [85, 90]), anchor: ['kneeN', 170, 223], hl: ['torso', 'armN'] }));
   ex('prsni', 'Odpiranje prsnega koša', 'Leže na boku, zgornjo roko odpri v loku na drugo stran. Glej za njo.', reps(6, 1, [3, 1, 2.5, 0], {
-    sides: 2, A: P(268, [80, -80, -80], [95, 95], null, null, 262), B: P(268, [80, -80, -80], [255, 255], null, [95, 95], 262), anchor: ['hip', 185, 214], hl: ['armN', 'torso'] }));
+    sides: 2, hl: ['armN', 'torso'] }));
   ex('meca', 'Razteg meč ob steni', 'Zadnja noga iztegnjena, peta na tleh.', hold(30, 1, {
     sides: 2, A: P(165, [35, -10, 90], [80, 100], [-20, -20, 90]), B: P(158, [50, -22, 90], [85, 105], [-32, -32, 90]), anchor: ['ankF', 125, 221], props: [['wall', 232]], hl: ['legF'] }));
 
@@ -161,8 +161,6 @@
   // Y in T ter stisk žoge sta najbolj jasna od zgoraj
   set('yt', { view: 'top', anchor: ['hip', 160, 150], A: top(180, [8, 4, 20], [20, 10], [-20, -10]), B: top(180, [8, 4, 20], [145, 148], [-145, -148]), hl: ['armN', 'armF'], arrow: ['handN', 'handF'] });
   set('primikalke', { view: 'top', anchor: ['hip', 160, 130], A: top(180, [24, -12, 30], [25, 15], [-25, -15]), B: top(180, [11, -10, 30], [25, 15], [-25, -15]), props: [['ball', 160, 172]], arrow: false });
-  // školjka: stopali ostaneta skupaj, odpre se samo zgornje koleno
-  set('skoljka', { B: { t: 268, h: 262, lN: [122, -47, -47], aN: [95, 95], lF: [82, -82, -82], aF: [95, 95] }, arrow: ['kneeN'], props: [] });
   // drobni gibi stopala: brez puščice
   for (const id of ['everzija', 'pete']) set(id, { arrow: false });
   // rotacije: puščica ob dlani

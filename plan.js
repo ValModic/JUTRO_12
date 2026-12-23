@@ -45,6 +45,9 @@
     gleženj: ['most', 'dead_bug', 'skoljka', 'odmik_leze', 'primikalke', 'prsni'],
     križ: ['skoljka', 'odmik_leze', 'macka', 'angeli', 'kratko_stopalo', 'dihanje'],
   };
+  // ko isti del boli več dni zapored: te vaje odpadejo, ostale za ta del dobijo eno serijo in manj ponovitev
+  const HARD = { koleno: ['nordijski', 'pristanek', 'poskoki', 'poskoki_ena', 'bolgarski', 'pocep_ena'], rama: ['skleca', 'skleca_kolena', 'potisk_nad', 'rot_90'],
+    gleženj: ['pristanek', 'poskoki', 'poskoki_ena'], križ: ['mrtvi', 'hollow', 'superman', 'lastovka_utez'] };
   const FILL = ['dihanje', 'otrok', 'upogibalke', 'prsni', 'meca', 'zadnja_raz'];
 
   // Oprema: katere vaje jo potrebujejo in s čim jih nadomestim, če je nimaš.
@@ -111,8 +114,11 @@
     const missing = check.missing || [];
     const disliked = check.disliked || [];
     const without = id => missing.some(g => GEAR[g] && GEAR[g].includes(id));
-    const lacks = id => without(id) || disliked.includes(id); // te vaje ne pridejo v plan
-    ids = ids.map(id => lacks(id) ? (disliked.includes(id) ? similar(day, id) : INSTEAD[id] || []).find(s => !lacks(s) && !hurts(s) && !ids.includes(s)) || (hurts(id) ? id : null) : id);
+    const ease = check.ease || [];
+    const hard = id => ease.some(a => HARD[a].includes(id));
+    const soft = id => EX[id].areas.some(a => ease.includes(a));
+    const lacks = id => without(id) || disliked.includes(id) || hard(id); // te vaje ne pridejo v plan
+    ids = ids.map(id => lacks(id) ? (disliked.includes(id) || hard(id) ? similar(day, id) : INSTEAD[id] || []).find(s => !lacks(s) && !hurts(s) && !ids.includes(s)) || (hurts(id) ? id : null) : id);
     ids = [...new Set(ids.filter(Boolean))];
     const spare = [...new Set(pains.flatMap(p => SAFE[p] || []))].filter(id => !hurts(id) && !lacks(id));
     ids = ids.map(id => {
@@ -123,8 +129,9 @@
     }).filter(Boolean);
 
     // če jih je po izločanju premalo, dopolni z drugimi vajami istega dne
-    if (disliked.length) for (const o of plan.blocks.flat(2)) if (ids.length < 6 && !lacks(o) && !hurts(o) && !ids.includes(o)) ids.push(o);
+    if (disliked.length || ease.length) for (const o of plan.blocks.flat(2)) if (ids.length < 6 && !lacks(o) && !hurts(o) && !ids.includes(o)) ids.push(o);
     const items = [...new Set(ids)].map(id => ({ id, sets: EX[id].sets, n: dose(EX[id], pos.inBlock, level) }));
+    items.forEach(i => { if (soft(i.id)) { i.sets = 1; i.n = Math.max(EX[i.id].kind === 'reps' ? 3 : 10, Math.round(i.n * .7)); } });
     if (check.tired) items.forEach(i => { if (i.sets > 2) i.sets = 2; else if (i.sets === 2 && EX[i.id].sides === 2) i.sets = 1; });
 
     // Predolgo: najprej serije pomožnih vaj, nato kakšna pomožna vaja v celoti, šele potem serije glavnih.
@@ -144,16 +151,16 @@
     // Prekratko: dodaj serijo, če ni utrujenosti, sicer dodaj umirjanje.
     let guard = 0;
     while (total(items) < MIN && guard++ < 40) {
-      const one = !check.tired && items.find(i => i.sets === 1 && EX[i.id].sets > 1 && total(items) + itemSec(i) < MAX);
+      const one = !check.tired && items.find(i => !soft(i.id) && i.sets === 1 && EX[i.id].sets > 1 && total(items) + itemSec(i) < MAX);
       if (one) { one.sets = 2; continue; }
       const id = FILL.find(f => !items.some(i => i.id === f) && !hurts(f) && !lacks(f));
       if (id) { items.push({ id, sets: 1, n: dose(EX[id], 0, 0) }); continue; }
-      const grow = items.slice().sort((a, b) => itemSec(a) - itemSec(b))[0];
+      const grow = items.filter(i => !soft(i.id)).sort((a, b) => itemSec(a) - itemSec(b))[0];
       if (!grow) break;
       grow.n += EX[grow.id].kind === 'reps' ? 2 : 10;
     }
     return { title: plan.title, sub: plan.sub, items, seconds: total(items) };
   }
 
-  window.Plan = { rest: 1, DAYS, GEAR, build, position, stepsFor, itemSec, repSec, MIN, MAX };
+  window.Plan = { rest: 1, DAYS, GEAR, build, position, stepsFor, itemSec, repSec };
 })();
