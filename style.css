@@ -406,3 +406,18 @@ main{overflow-x:clip}
 @keyframes side{from{opacity:0;transform:translateX(var(--dx))}}
 /* barva dneva, ki ga gledaš */
 [data-cat="0"]{--today:var(--c0)}[data-cat="1"]{--today:var(--c1)}[data-cat="2"]{--today:var(--c2)}[data-cat="3"]{--today:var(--c3)}
+
+/* prehod med zavihki: strani se premakneta skupaj, spodnja vrstica stoji */
+html[data-dir] .tabs{view-transition-name:bar}
+::view-transition-old(root),::view-transition-new(root){mix-blend-mode:normal;animation-duration:var(--t-long);animation-timing-function:var(--ease-io);animation-fill-mode:both}
+html[data-dir="next"]::view-transition-old(root){animation-name:out-left}
+html[data-dir="next"]::view-transition-new(root){animation-name:in-right}
+html[data-dir="prev"]::view-transition-old(root){animation-name:out-right}
+html[data-dir="prev"]::view-transition-new(root){animation-name:in-left}
+::view-transition-group(bar){z-index:10;animation:none}
+::view-transition-old(bar){display:none}
+::view-transition-new(bar){animation:none}
+@keyframes out-left{to{transform:translateX(-100%)}}
+@keyframes in-right{from{transform:translateX(100%)}}
+@keyframes out-right{to{transform:translateX(100%)}}
+@keyframes in-left{from{transform:translateX(-100%)}}

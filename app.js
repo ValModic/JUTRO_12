@@ -116,7 +116,17 @@
   const TABS = [['home', 'home', 'Danes'], ['calendar', 'calendar', 'Koledar'], ['progress', 'chart', 'Napredek']];
   let lastTab = 0;
   const scrolls = {}; // kje na posameznem zavihku si nazadnje bil
-  const goTab = id => { buzz(8); ({ home, calendar, progress: progressView })[id](); };
+  // stara stran odrsne ven, nova hkrati noter (brskalniki brez tega dobijo kratek zdrs)
+  let turn = 0;
+  function goTab(id) {
+    buzz(8);
+    const show = () => ({ home, calendar, progress: progressView })[id]();
+    const at = name => TABS.findIndex(t => t[0] === name), root = document.documentElement;
+    if (id === screen || still() || !document.startViewTransition) return show();
+    const mine = ++turn;
+    root.dataset.dir = at(id) > at(screen) ? 'next' : 'prev';
+    document.startViewTransition(show).finished.finally(() => { if (mine === turn) delete root.dataset.dir; });
+  }
   const buzz = p => { if (state.vibe === false) return; try { navigator.vibrate?.(p); } catch (e) {} };
   function tap(button, dx = 0) {
     if (still()) return;
@@ -138,7 +148,7 @@
     app.classList.toggle('playing', name === 'play');
     app.classList.remove('resting');
     app.classList.remove('enter');
-    if (changed) {
+    if (changed && !document.documentElement.dataset.dir) {
       const side = tabs && idx !== from;
       app.classList.toggle('side', !!side);
       app.style.setProperty('--dx', side ? (idx > from ? '20px' : '-20px') : '0px');
