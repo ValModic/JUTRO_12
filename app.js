@@ -164,7 +164,7 @@
       nav.style.setProperty('--i', idx);
       lastTab = idx;
     }
-    app.querySelectorAll('[data-roll]').forEach(el => roll(el, el.dataset.roll, changed));
+    app.querySelectorAll('[data-roll]').forEach(el => roll(el, el.dataset.roll, changed && document.documentElement.dataset.dir !== 'drag'));
     const head = tabs && app.querySelector('header');
     if (head) {
       head.insertAdjacentHTML('beforeend', `<button class="ib prefs" aria-label="Nastavitve">${icon('prefs')}</button>`);
@@ -176,22 +176,81 @@
     if (changed) { const y = tabs ? scrolls[name] || 0 : 0; window.scrollTo(0, y); queueMicrotask(() => window.scrollTo(0, y)); }
   }
   const on = (sel, fn) => app.querySelectorAll(sel).forEach(el => el.addEventListener('click', () => fn(el)));
-  /* poteg levo ali desno zamenja zavihek */
-  let swipe = null;
+  /* poteg levo ali desno: stran sledi prstu, sosednji zavihek je viden že med vlečenjem */
+  let swipe = null, settling = null;
+  const parts = () => [...app.children].filter(el => !el.matches('.tabs, dialog'));
+  const show = id => { document.documentElement.dataset.dir = 'drag'; ({ home, calendar, progress: progressView })[id](); delete document.documentElement.dataset.dir; };
+  // posnetek trenutne strani ostane pod prstom, v pravi #app pa se nariše sosednja
+  function open(side) {
+    const next = TABS[TABS.findIndex(x => x[0] === screen) + side];
+    const drag = { side, from: screen, ghost: null };
+    if (!next) return drag;
+    const box = app.getBoundingClientRect(), ghost = document.createElement('main');
+    ghost.className = 'has-tabs ghost';
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.dataset.cat = app.dataset.cat || 0;
+    ghost.append(...parts().map(el => el.cloneNode(true)));
+    Object.assign(ghost.style, { top: box.top + 'px', left: box.left + 'px', width: box.width + 'px' });
+    show(next[0]);
+    document.body.appendChild(ghost);
+    drag.ghost = ghost;
+    return drag;
+  }
+  function place(drag, x) {
+    const W = window.innerWidth;
+    drag.x = x;
+    if (!drag.ghost) return parts().forEach(el => { el.style.translate = `${x}px 0`; });
+    drag.ghost.style.translate = `${x}px 0`;
+    parts().forEach(el => { el.style.translate = `${x + drag.side * W}px 0`; });
+  }
+  function settle(drag, commit) {
+    const W = window.innerWidth, to = commit ? -drag.side * W : 0;
+    const time = still() ? 0 : Math.round(Math.min(260, Math.max(140, Math.abs(to - drag.x) * .7)));
+    const opt = { duration: time, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' };
+    const move = (el, a, b) => el.animate([{ translate: `${a}px 0` }, { translate: `${b}px 0` }], opt);
+    const moving = drag.ghost ? [move(drag.ghost, drag.x, to), ...parts().map(el => move(el, drag.x + drag.side * W, to + drag.side * W))] : parts().map(el => move(el, drag.x, 0));
+    const finish = () => {
+      if (settling !== finish) return;
+      settling = null;
+      if (drag.ghost && !commit) show(drag.from); // premalo potegnjeno: nazaj na prejšnjo stran
+      drag.ghost?.remove();
+      moving.forEach(m => m.cancel());
+      parts().forEach(el => { el.style.translate = ''; });
+    };
+    settling = finish;
+    setTimeout(finish, time);
+    if (commit) buzz(8);
+  }
   app.addEventListener('touchstart', e => {
+    settling?.(); // nov poteg ne čaka, da se prejšnji konča
     const t = e.touches[0];
     // ob robu zaslona je sistemska kretnja Nazaj; plošče in vnosna polja imajo svoje
-    swipe = e.touches.length === 1 && app.querySelector('.tabs') && !e.target.closest('dialog, input, textarea') && t.clientX > 24 && t.clientX < window.innerWidth - 24 ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+    swipe = e.touches.length === 1 && app.querySelector('.tabs') && !e.target.closest('dialog, input, textarea') && t.clientX > 24 && t.clientX < window.innerWidth - 24 ? { x: t.clientX, y: t.clientY, trail: [], drag: null } : null;
   }, { passive: true });
-  app.addEventListener('touchcancel', () => { swipe = null; }, { passive: true });
-  app.addEventListener('touchend', e => {
+  app.addEventListener('touchmove', e => {
     if (!swipe) return;
-    const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y, quick = Date.now() - swipe.at < 600;
+    const t = e.touches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
+    if (!swipe.drag) {
+      if (Math.hypot(dx, dy) < 8) return;
+      if (Math.abs(dx) < Math.abs(dy) * 1.2) { swipe = null; return; } // pomikanje gor in dol
+      swipe.drag = open(dx < 0 ? 1 : -1);
+    }
+    if (e.cancelable) e.preventDefault();
+    const d = swipe.drag, along = d.side > 0 ? Math.min(0, dx) : Math.max(0, dx);
+    swipe.trail = swipe.trail.filter(p => e.timeStamp - p.at < 100).concat({ x: t.clientX, at: e.timeStamp });
+    place(d, d.ghost ? along : along * .25); // na koncu se upira
+  }, { passive: false });
+  function release(e) {
+    const s = swipe;
     swipe = null;
-    if (!quick || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
-    const next = TABS[TABS.findIndex(x => x[0] === screen) + (dx < 0 ? 1 : -1)];
-    if (next) goTab(next[0]);
-  }, { passive: true });
+    if (!s?.drag) return;
+    const first = s.trail[0], last = s.trail.at(-1), moved = first && e.timeStamp - last.at < 100 ? (last.x - first.x) / Math.max(1, last.at - first.at) : 0;
+    const speed = -s.drag.side * moved; // pozitivno: proti naslednji strani
+    const far = Math.abs(s.drag.x || 0) > window.innerWidth * .3;
+    settle(s.drag, e.type === 'touchend' && !!s.drag.ghost && (speed > .35 || (far && speed > -.2)));
+  }
+  app.addEventListener('touchend', release, { passive: true });
+  app.addEventListener('touchcancel', release, { passive: true });
 
   /* animacija */
   let raf = 0;

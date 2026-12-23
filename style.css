@@ -439,3 +439,8 @@ html[data-dir="prev"]::view-transition-new(root){animation-name:in-left}
 .plan b{font-weight:500}
 .plan .off b{font-weight:400;color:var(--text-muted)}
 .plan em{font-style:normal;font-size:12px;color:var(--text-muted);padding:2px 8px;border:1px solid var(--border);border-radius:8px}
+
+/* poteg med zavihki */
+.tabs{z-index:5}
+main.ghost{position:fixed;margin:0;pointer-events:none;overflow:hidden}
+main.ghost *{animation:none!important;transition:none!important}
