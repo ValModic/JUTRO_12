@@ -1,9 +1,9 @@
 /* Grafitne nevtralne barve. Barva pomeni samo fokus vadbe (preverjeno za barvno slepoto). */
-:root{--bg:#ECEEF2;--surface:#FDFDFE;--surface-2:#EDEFF3;--border:#DFE2E8;--text:#22242C;--text-muted:#5E6270;--raised:#FDFDFE;--raised-2:#EDEFF3;--raised-line:#DFE2E8;--thumb:#FDFDFE;--stage:#FDFDFE;--stage-fill:#E4E7EC;--stage-line:#CDD1D9;--on-brand:#F7F7F6;--shadow:0 1px 2px rgb(22 28 48/.06),0 8px 24px rgb(22 28 48/.08);--c0:#D95926;--c1:#2A78D6;--c2:#158A60;--c3:#8E5BC7;--on-k:#FBFBFA;--brand:var(--text);--brand-soft:var(--surface-2);--accent:var(--c0);--tint:84%;--wash:11%;color-scheme:light}
+:root{--bg:#ECEEF2;--surface:#FDFDFE;--surface-2:#EDEFF3;--border:#DFE2E8;--text:#22242C;--text-muted:#5E6270;--raised:#FDFDFE;--raised-2:#EDEFF3;--raised-line:#DFE2E8;--thumb:#FDFDFE;--stage:#FDFDFE;--stage-fill:#E4E7EC;--stage-line:#CDD1D9;--on-brand:#F7F7F6;--shadow:0 1px 2px rgb(22 28 48/.06),0 8px 24px rgb(22 28 48/.08);--c0:#D95926;--c1:#2A78D6;--c2:#158A60;--c3:#8E5BC7;--on-k:#FBFBFA;--brand:var(--text);--brand-soft:var(--surface-2);--accent:var(--c0);--tint:84%;--mix:var(--text);--wash:11%;color-scheme:light}
 @media (prefers-color-scheme:dark){
-:root:not([data-theme="light"]){--bg:#141519;--surface:#1C1E23;--surface-2:#272A31;--border:#2E3139;--text:#E3E4E8;--text-muted:#9B9EA8;--raised:#22242A;--raised-2:#2D3038;--raised-line:#383B44;--thumb:#3B3F49;--stage:#1C1E23;--stage-fill:#2B2E36;--stage-line:#3A3D47;--on-brand:#17181C;--shadow:none;--c0:#D9663A;--c1:#4A8BDB;--c2:#2E9C72;--c3:#9A76CF;--on-k:#F4F4F5;--brand:var(--text);--brand-soft:var(--surface-2);--accent:var(--c0);--tint:0%;--wash:0%;color-scheme:dark}
+:root:not([data-theme="light"]){--bg:#141519;--surface:#1C1E23;--surface-2:#272A31;--border:#2E3139;--text:#E3E4E8;--text-muted:#9B9EA8;--raised:#22242A;--raised-2:#2D3038;--raised-line:#383B44;--thumb:#3B3F49;--stage:#1C1E23;--stage-fill:#2B2E36;--stage-line:#3A3D47;--on-brand:#F7F7F6;--shadow:none;--c0:#D9663A;--c1:#4A8BDB;--c2:#2E9C72;--c3:#9A76CF;--on-k:#F4F4F5;--brand:var(--text);--brand-soft:var(--surface-2);--accent:var(--c0);--tint:78%;--mix:var(--bg);--wash:9%;color-scheme:dark}
 }
-:root[data-theme="dark"]{--bg:#141519;--surface:#1C1E23;--surface-2:#272A31;--border:#2E3139;--text:#E3E4E8;--text-muted:#9B9EA8;--raised:#22242A;--raised-2:#2D3038;--raised-line:#383B44;--thumb:#3B3F49;--stage:#1C1E23;--stage-fill:#2B2E36;--stage-line:#3A3D47;--on-brand:#17181C;--shadow:none;--c0:#D9663A;--c1:#4A8BDB;--c2:#2E9C72;--c3:#9A76CF;--on-k:#F4F4F5;--brand:var(--text);--brand-soft:var(--surface-2);--accent:var(--c0);--tint:0%;--wash:0%;color-scheme:dark}
+:root[data-theme="dark"]{--bg:#141519;--surface:#1C1E23;--surface-2:#272A31;--border:#2E3139;--text:#E3E4E8;--text-muted:#9B9EA8;--raised:#22242A;--raised-2:#2D3038;--raised-line:#383B44;--thumb:#3B3F49;--stage:#1C1E23;--stage-fill:#2B2E36;--stage-line:#3A3D47;--on-brand:#F7F7F6;--shadow:none;--c0:#D9663A;--c1:#4A8BDB;--c2:#2E9C72;--c3:#9A76CF;--on-k:#F4F4F5;--brand:var(--text);--brand-soft:var(--surface-2);--accent:var(--c0);--tint:78%;--mix:var(--bg);--wash:9%;color-scheme:dark}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font:400 16px/1.5 Figtree,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 main{max-width:440px;margin:0 auto;min-height:100vh;min-height:100dvh;padding:20px 20px 24px;display:flex;flex-direction:column;gap:24px}
@@ -369,7 +369,7 @@ main>header h1,main>header>p{padding-right:56px}
 .range [aria-pressed="true"],.seg i{background:var(--thumb)}
 
 /* svetla tema: barva dneva v glavnem gumbu in za figuro (v temni sta deleža 0) */
-.primary,.hero .primary,.ib.big,.sheet .chips [aria-pressed="true"]{background:color-mix(in srgb,var(--today,var(--c0)) var(--tint),var(--text));border-color:transparent;color:var(--on-brand)}
+.primary,.hero .primary,.ib.big,.sheet .chips [aria-pressed="true"]{background:color-mix(in srgb,var(--today,var(--c0)) var(--tint),var(--mix));border-color:transparent;color:var(--on-brand)}
 .stage{background:color-mix(in srgb,var(--today,var(--c0)) var(--wash),var(--stage))}
 .hero .stage{margin:12px 12px 8px;border-radius:18px;background:color-mix(in srgb,var(--today,var(--c0)) var(--wash),var(--stage))}
 .tabs [aria-current]{color:color-mix(in srgb,var(--today,var(--c0)) var(--tint),var(--text))}
@@ -421,3 +421,21 @@ html[data-dir="prev"]::view-transition-new(root){animation-name:in-left}
 @keyframes in-right{from{transform:translateX(100%)}}
 @keyframes out-right{to{transform:translateX(100%)}}
 @keyframes in-left{from{transform:translateX(-100%)}}
+
+/* dnevi treninga */
+.traindays{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.traindays button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:64px;padding:8px 0;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);color:var(--text-muted);font-size:13px;font-weight:500;transition:background-color var(--t),color var(--t),transform .12s var(--ease)}
+.traindays button:active{transform:scale(.95)}
+.traindays b{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--border)}
+.traindays .ic{width:14px;height:14px;opacity:0;transform:scale(.4);transition:opacity var(--t),transform var(--t) var(--ease)}
+.traindays [aria-pressed="true"]{background:color-mix(in srgb,var(--today,var(--c0)) var(--tint),var(--mix));border-color:transparent;color:var(--on-brand)}
+.traindays [aria-pressed="true"] b{box-shadow:none;background:color-mix(in srgb,var(--on-brand) 20%,transparent)}
+.traindays [aria-pressed="true"] .ic{opacity:1;transform:none}
+.plan{list-style:none;margin:12px 0 0;padding:4px 16px;border:1px solid var(--border);border-radius:16px}
+.plan li{display:grid;grid-template-columns:32px 8px 1fr auto;align-items:center;gap:12px;min-height:40px;font-size:14px}
+.plan li+li{border-top:1px solid var(--border)}
+.plan span{color:var(--text-muted)}
+.plan i{width:8px;height:8px;border-radius:50%;background:var(--k,var(--border))}
+.plan b{font-weight:500}
+.plan .off b{font-weight:400;color:var(--text-muted)}
+.plan em{font-style:normal;font-size:12px;color:var(--text-muted);padding:2px 8px;border:1px solid var(--border);border-radius:8px}

@@ -11,22 +11,22 @@
   // Vrstni red: ogrevanje, skoki (dokler si svež), glavne vaje za moč, pomožne, trup, razteg.
   const DAYS = {
     1: { title: 'Moč nog', sub: 'koleno, kolk, gleženj', blocks: [
-      ['korakanje', 'gleznji', ['zadnja_peta', 'most_ena'], ['pocep_stol', 'stena'], ['izpad_nazaj', 'stopnica_gor', 'izpad_vstran'], ['prsti', 'soleus_sede'], ['skoljka', 'odmik_leze'], 'primikalke', ['deska', 'curl_up', 'hollow'], ['zadnja_raz', 'kvadriceps_raz']],
-      ['korakanje', 'kroz_boki', ['most_ena', 'zadnja_peta'], ['pocep_tempo', 'spanski'], ['stopnica_dol', 'izpad_vstran'], ['prsti_ena', 'soleus_sede'], 'nordijski', 'kopenhagen', ['upogibalke', 'kvadriceps_raz']],
+      ['korakanje', 'gleznji', 'pristanek', 'nordijski', ['pocep_stol', 'stena'], ['izpad_nazaj', 'stopnica_gor', 'izpad_vstran'], ['prsti', 'soleus_sede'], ['skoljka', 'odmik_leze'], 'kopenhagen', ['deska', 'curl_up', 'hollow'], ['zadnja_raz', 'kvadriceps_raz']],
+      ['korakanje', 'kroz_boki', ['pristanek', 'poskoki'], ['most_ena', 'zadnja_peta'], ['pocep_tempo', 'spanski'], ['stopnica_dol', 'izpad_vstran'], ['prsti_ena', 'soleus_sede'], 'nordijski', 'kopenhagen', ['upogibalke', 'kvadriceps_raz']],
       ['korakanje', 'svetovni', ['pristanek', 'poskoki', 'poskoki_ena'], ['bolgarski', 'pocep_utez', 'pocep_ena'], ['mrtvi', 'most_ena'], 'nordijski', 'prsti_ena', 'kopenhagen', 'zadnja_raz']] },
-    2: { title: 'Rama in trup', sub: 'pred treningom, lahko', blocks: [
+    2: { title: 'Rama in trup', sub: 'lopatica in trup, lahko', blocks: [
       ['krozenje', 'angeli', 'zunanja', ['yt', 'w_leze'], ['skleca_plus', 'skleca_stena'], ['stranska', 'deska', 'stranska_kolena'], ['dead_bug', 'curl_up'], 'dihanje'],
       ['krozenje', 'prsni', 'zunanja', ['obraz', 'poteg_dol'], ['veslanje', 'veslanje_elastika', 'razteg_elastike'], ['stranska', 'hollow'], ['pallof', 'dotik_ramen'], 'dihanje'],
       ['krozenje', 'angeli', 'rot_90', ['dvig_scap', 'potisk_nad'], 'obraz', ['skleca_kolena', 'skleca'], ['stranska_noga', 'superman'], ['medved', 'nosenje'], 'dihanje']] },
     3: { title: 'Gleženj in ravnotežje', sub: 'stopalo, stabilnost', blocks: [
-      ['korakanje', 'gleznji', 'kratko_stopalo', 'ravnotezje', 'everzija', ['pete', 'soleus', 'soleus_sede'], 'skoljka', 'meca'],
-      ['korakanje', 'gleznji', 'soleus', 'zvezda', ['ravnotezje_oci', 'everzija'], 'pete', ['odmik_leze', 'bocni_hoja'], 'meca'],
+      ['korakanje', 'gleznji', 'pristanek', 'kratko_stopalo', 'ravnotezje', 'everzija', ['pete', 'soleus', 'soleus_sede'], 'skoljka', 'meca'],
+      ['korakanje', 'gleznji', ['pristanek', 'poskoki'], 'soleus', 'zvezda', ['ravnotezje_oci', 'everzija'], 'pete', ['odmik_leze', 'bocni_hoja'], 'meca'],
       ['korakanje', 'kroz_boki', ['pristanek', 'poskoki', 'poskoki_ena'], 'prsti_ena', 'zoga_stena', 'zvezda', 'ravnotezje_oci', 'meca']] },
     4: { title: 'Koleno in kolk', sub: 'zadržki, brez utrujanja', blocks: [
       ['macka', 'gleznji', 'stena', 'most', 'skoljka', ['ravnotezje', 'primikalke'], ['ptica', 'superman'], ['upogibalke', 'kvadriceps_raz']],
       ['macka', 'kroz_boki', 'spanski', ['most_ena', 'primikalke'], 'bocni_hoja', 'lastovka', ['ptica', 'stranska_kolena'], 'upogibalke'],
       ['korakanje', 'svetovni', 'spanski', 'lastovka_utez', 'bocni_hoja', ['zvezda', 'primikalke', 'izpad_vstran'], ['medved', 'nosenje'], 'zadnja_raz']] },
-    5: { title: 'Mehka rama', sub: 'zelo lahko pred treningom', blocks: [
+    5: { title: 'Mehka rama', sub: 'zelo lahka vadba', blocks: [
       ['krozenje', 'macka', 'angeli', ['zunanja', 'notranja'], ['razteg_elastike', 'veslanje_elastika'], 'ptica', 'prsni', 'spalec', 'dihanje'],
       ['krozenje', 'macka', 'prsni', ['notranja', 'zunanja'], ['obraz', 'poteg_dol'], 'dead_bug', ['yt', 'w_leze'], 'spalec', 'dihanje'],
       ['krozenje', 'svetovni', 'angeli', ['rot_90', 'notranja'], ['dvig_scap', 'skleca_stena'], 'pallof', 'prsni', 'spalec', 'dihanje']] },
@@ -37,6 +37,11 @@
   };
   // glavne vaje: ko je vadbe preveč, se najprej skrajša vse drugo, te obdržijo serije
   const KEY = new Set(['zadnja_peta', 'prsti', 'soleus_sede', 'primikalke', 'pocep_stol', 'pocep_tempo', 'pocep_utez', 'pocep_ena', 'bolgarski', 'izpad_nazaj', 'izpad_vstran', 'stopnica_gor', 'stopnica_dol', 'stena', 'spanski', 'mrtvi', 'most_ena', 'lastovka', 'lastovka_utez', 'nordijski', 'kopenhagen', 'prsti_ena', 'zunanja', 'rot_90', 'obraz', 'veslanje', 'veslanje_elastika', 'yt', 'w_leze', 'ravnotezje', 'ravnotezje_oci', 'zvezda']);
+
+  // stalno jedro: pri krajšanju teh vaj ne izločim
+  ['pristanek', 'poskoki', 'poskoki_ena', 'nordijski', 'kopenhagen', 'zunanja', 'rot_90'].forEach(id => KEY.add(id));
+  // prve štiri tedne nove obremenitve le v eni seriji
+  const EASY_START = ['pristanek', 'nordijski', 'kopenhagen'];
 
   // Zamenjave, ko nekaj boli.
   const SAFE = {
@@ -69,6 +74,20 @@
     bolgarski: ['izpad_nazaj', 'pocep_tempo'], nordijski: ['zadnja_peta', 'most_ena'], kopenhagen: ['primikalke', 'stranska'],
     zoga_stena: ['ravnotezje_oci', 'zvezda'],
   };
+
+  /* Kateri program pride na kateri dan (indeks kot Date.getDay(), 0 = nedelja).
+     Težka vadba za noge gre na dan brez treninga, najraje med tednom in čim dlje pred naslednjim treningom.
+     Ostali delovni dnevi in dnevi treninga dobijo lahke vadbe 2 do 5. */
+  function week(training) {
+    const order = [1, 2, 3, 4, 5, 6, 0], train = d => training.includes(d), work = d => d >= 1 && d <= 5;
+    const gap = d => { let n = 1; while (n < 7 && !train((d + n) % 7)) n++; return n; };
+    const free = order.filter(d => !train(d)), mid = free.filter(work), pool = mid.length ? mid : free;
+    const heavy = pool.length ? pool.reduce((a, b) => gap(b) > gap(a) ? b : a) : 1;
+    const out = [0, 0, 0, 0, 0, 0, 0];
+    let n = 0;
+    order.forEach(d => { out[d] = d === heavy ? 1 : work(d) || train(d) ? 2 + n++ % 4 : d === 6 ? 6 : 0; });
+    return out;
+  }
 
   function position(start, date) {
     const monday = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
@@ -131,6 +150,8 @@
     // če jih je po izločanju premalo, dopolni z drugimi vajami istega dne
     if (disliked.length || ease.length) for (const o of plan.blocks.flat(2)) if (ids.length < 6 && !lacks(o) && !hurts(o) && !ids.includes(o)) ids.push(o);
     const items = [...new Set(ids)].map(id => ({ id, sets: EX[id].sets, n: dose(EX[id], pos.inBlock, level) }));
+    const fresh = id => pos.week < 4 && EASY_START.includes(id);
+    items.forEach(i => { if (fresh(i.id)) i.sets = 1; });
     items.forEach(i => { if (soft(i.id)) { i.sets = 1; i.n = Math.max(EX[i.id].kind === 'reps' ? 3 : 10, Math.round(i.n * .7)); } });
     if (check.tired) items.forEach(i => { if (i.sets > 2) i.sets = 2; else if (i.sets === 2 && EX[i.id].sides === 2) i.sets = 1; });
 
@@ -151,16 +172,16 @@
     // Prekratko: dodaj serijo, če ni utrujenosti, sicer dodaj umirjanje.
     let guard = 0;
     while (total(items) < MIN && guard++ < 40) {
-      const one = !check.tired && items.find(i => !soft(i.id) && i.sets === 1 && EX[i.id].sets > 1 && total(items) + itemSec(i) < MAX);
+      const one = !check.tired && items.find(i => !soft(i.id) && !fresh(i.id) && i.sets === 1 && EX[i.id].sets > 1 && total(items) + itemSec(i) < MAX);
       if (one) { one.sets = 2; continue; }
       const id = FILL.find(f => !items.some(i => i.id === f) && !hurts(f) && !lacks(f));
       if (id) { items.push({ id, sets: 1, n: dose(EX[id], 0, 0) }); continue; }
-      const grow = items.filter(i => !soft(i.id)).sort((a, b) => itemSec(a) - itemSec(b))[0];
+      const grow = items.filter(i => !soft(i.id) && !fresh(i.id)).sort((a, b) => itemSec(a) - itemSec(b))[0];
       if (!grow) break;
       grow.n += EX[grow.id].kind === 'reps' ? 2 : 10;
     }
     return { title: plan.title, sub: plan.sub, items, seconds: total(items) };
   }
 
-  window.Plan = { rest: 1, DAYS, GEAR, build, position, stepsFor, itemSec, repSec };
+  window.Plan = { rest: 1, DAYS, GEAR, build, week, position, stepsFor, itemSec, repSec };
 })();
