@@ -141,6 +141,8 @@
   function render(name, html, tabs) {
     const changed = name !== screen || !app.firstChild;
     if (app.querySelector('.tabs')) scrolls[screen] = window.scrollY;
+    // vsak izris, ki ni del potega, pospravi njegove ostanke
+    if (document.documentElement.dataset.dir !== 'drag') { settling = null; document.querySelectorAll('.ghost').forEach(g => g.remove()); }
     const idx = TABS.findIndex(t => t[0] === name), from = lastTab;
     screen = name;
     const bar = tabs ? `<nav class="tabs" style="--i:${from}"><b class="pill"></b>${TABS.map(([id, ic, t]) => `<button data-tab="${id}" ${id === name ? 'aria-current="page"' : ''}>${icon(ic)}<span>${t}</span></button>`).join('')}</nav>` : '';
@@ -222,35 +224,43 @@
     if (commit) buzz(8);
   }
   app.addEventListener('touchstart', e => {
+    release(); // drug prst ali izgubljen konec dotika ne sme pustiti strani na pol poti
     settling?.(); // nov poteg ne čaka, da se prejšnji konča
     const t = e.touches[0];
     // ob robu zaslona je sistemska kretnja Nazaj; plošče in vnosna polja imajo svoje
     swipe = e.touches.length === 1 && app.querySelector('.tabs') && !e.target.closest('dialog, input, textarea') && t.clientX > 24 && t.clientX < window.innerWidth - 24 ? { x: t.clientX, y: t.clientY, trail: [], drag: null } : null;
+    if (!swipe) return;
+    /* Poslušam na elementu pod prstom: ko se nariše sosednja stran, ta izgine iz dokumenta
+       in njegovi dogodki do #app ne pridejo več. */
+    const el = e.target;
+    el.addEventListener('touchmove', drag, { passive: false });
+    el.addEventListener('touchend', release, { passive: true });
+    el.addEventListener('touchcancel', release, { passive: true });
+    swipe.off = () => { el.removeEventListener('touchmove', drag); el.removeEventListener('touchend', release); el.removeEventListener('touchcancel', release); };
   }, { passive: true });
-  app.addEventListener('touchmove', e => {
+  function drag(e) {
     if (!swipe) return;
     const t = e.touches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
     if (!swipe.drag) {
       if (Math.hypot(dx, dy) < 8) return;
-      if (Math.abs(dx) < Math.abs(dy) * 1.2) { swipe = null; return; } // pomikanje gor in dol
+      if (Math.abs(dx) < Math.abs(dy) * 1.2) { swipe.off(); swipe = null; return; } // pomikanje gor in dol
       swipe.drag = open(dx < 0 ? 1 : -1);
     }
     if (e.cancelable) e.preventDefault();
     const d = swipe.drag, along = d.side > 0 ? Math.min(0, dx) : Math.max(0, dx);
     swipe.trail = swipe.trail.filter(p => e.timeStamp - p.at < 100).concat({ x: t.clientX, at: e.timeStamp });
     place(d, d.ghost ? along : along * .25); // na koncu se upira
-  }, { passive: false });
+  }
   function release(e) {
     const s = swipe;
     swipe = null;
+    s?.off?.();
     if (!s?.drag) return;
-    const first = s.trail[0], last = s.trail.at(-1), moved = first && e.timeStamp - last.at < 100 ? (last.x - first.x) / Math.max(1, last.at - first.at) : 0;
+    const first = s.trail[0], last = s.trail.at(-1), moved = e && first && e.timeStamp - last.at < 100 ? (last.x - first.x) / Math.max(1, last.at - first.at) : 0;
     const speed = -s.drag.side * moved; // pozitivno: proti naslednji strani
     const far = Math.abs(s.drag.x || 0) > window.innerWidth * .3;
-    settle(s.drag, e.type === 'touchend' && !!s.drag.ghost && (speed > .35 || (far && speed > -.2)));
+    settle(s.drag, e?.type === 'touchend' && !!s.drag.ghost && (speed > .35 || (far && speed > -.2)));
   }
-  app.addEventListener('touchend', release, { passive: true });
-  app.addEventListener('touchcancel', release, { passive: true });
 
   /* animacija */
   let raf = 0;
