@@ -250,5 +250,208 @@
   ex('kvadriceps_raz', 'Razteg sprednjega stegna', 'Primi gleženj, koleni skupaj, medenico podvihaj.', hold(30, 1, {
     sides: 2, A: P(180, [-5, -55, -40], [-20, -10], S, [70, 100]), B: P(180, [-12, -158, -130], [-32, -14], S, [70, 100]), anchor: ['ankF', 160, 221], props: [['wall', 218]], hl: ['legN'] }));
 
+  /* popravki izvedbe: poze, kjer gib, opora ali oprema prej niso bili pravilni */
+  const RAD = Math.PI / 180;
+  const at = (p, a, l) => [p[0] + Math.sin(a * RAD) * l, p[1] + Math.cos(a * RAD) * l];
+  const ang = (p, q) => Math.atan2(q[0] - p[0], q[1] - p[1]) / RAD;
+  // dva člena od p do q; low: vmesni sklep niže, sicer više. Vrne kota obeh členov in sklep.
+  const two = (p, q, l1, l2, low) => {
+    const d = Math.max(Math.abs(l1 - l2) + .01, Math.min(l1 + l2 - .01, Math.hypot(q[0] - p[0], q[1] - p[1])));
+    const base = ang(p, q), a = Math.acos((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)) / RAD;
+    const [x, y] = [base + a, base - a].map(v => ({ v, m: at(p, v, l1) })).sort((m, n) => low ? n.m[1] - m.m[1] : m.m[1] - n.m[1]);
+    return [x.v, ang(x.m, q), x.m];
+  };
+  const arm = (sh, to, low) => two(sh, to, 32, 30, low).slice(0, 2);
+  const edit = (id, A, B, o) => set(id, Object.assign({ A: Object.assign({}, E[id].A, A), B: Object.assign({}, E[id].B, B) }, o));
+
+  // kroženje je pravi krog, ne nihanje
+  edit('krozenje', { aN: [0, 0], aF: [0, 0] }, { aN: [360, 360], aF: [360, 360] }, { loop: true, arrow: false, tempo: [2.4, 0, 0, 0] });
+  // mačka in krava: hrbet se res usloči in zaokroži
+  edit('macka', { c: -11, h: 128 }, { c: 15, h: 38, t: 102 }, { arrow: ['head'] });
+  // izpad z zasukom: spodnja roka se opira na tla
+  const lunge = { t: 96, lN: [90, -5, 90], lF: [-50, -85, -20], aF: [8, -4] };
+  edit('svetovni', Object.assign({ aN: [-4, 6] }, lunge), Object.assign({ aN: [178, 180] }, lunge), { arrow: ['handN'] });
+  // stol je točno pod zadnjico
+  const seat = (id, pose) => {
+    const knee = at(E[id].anchor.slice(1), pose.lN[1] + 180, 44), hip = at(knee, pose.lN[0] + 180, 46);
+    return ['bench', Math.round(hip[0] - 28), Math.round(hip[1] + 7), 44];
+  };
+  for (const id of ['pocep_stol', 'pocep_ena']) set(id, { props: [seat(id, E[id].B)] });
+  // sedenje ob steni: hrbet je ves čas ob steni
+  edit('stena', { lN: [40, 22, 90], lF: [40, 22, 90] }, {}, { props: [['wall', 117]] });
+  set('spanski', { props: [['post', 252, 180], ['band', 'kneeN', 252, 180]] });
+  // nordijski: globlje, roke se ujamejo ob tleh
+  const nSh = at(at([150, 223], 112, 46), 112, 58), hands = arm(nSh, [nSh[0] + 16, 222], false);
+  edit('nordijski', {}, { t: 112, lN: [-68, -90, -90], lF: [-68, -90, -90], aN: hands, aF: hands }, { props: [['bench', 92, 207, 30]] });
+  for (const id of ['lastovka', 'lastovka_utez']) set(id, { M: Object.assign({}, E[id].M, { lF: [-52, -52, 50] }) });
+  // školjka: pete skupaj, odpre se samo zgornje koleno
+  const shell = [98, 82, 82, .8, .8];
+  edit('skoljka', { lN: shell, lF: shell }, { lN: [130, 50, 70, 1, 1], lF: shell });
+  edit('primikalke', { lN: [15, -8, 20], lF: [-15, 8, -20] }, { lN: [7, -8, 20], lF: [-7, 8, -20] }, { props: [['ball', 160, 176, 11]] });
+
+  // stranske deske: boki začnejo ob tleh in se dvignejo v ravno črto, komolec ostane na mestu.
+  // Noge imajo vseh pet vrednosti, da ostanejo ravne (brez popravljanja kolena).
+  const elbow = [215, 213], shoulder = lean => [elbow[0] - Math.sin(lean * RAD) * 32, elbow[1] - Math.cos(lean * RAD) * 32];
+  const up = shoulder(0), low = shoulder(18);
+  const straight = a => [a, a, a, 1, 1];
+  const feet = [up[0] - Math.sqrt(148 * 148 - 37 * 37), 218];
+  const sag = two(low, feet, 58, 90, true);
+  const along = (sh, hip) => { const a = ang(sh, hip); return [a, a, .75, .75]; }; // zgornja roka ob telesu
+  for (const id of ['stranska', 'stranska_noga']) {
+    const A = { t: sag[0] + 180, lN: straight(sag[1]), lF: straight(sag[1]), aN: [18, 90], aF: along(low, sag[2]) };
+    const line = ang(up, feet);
+    const B = { t: ang(feet, up), lN: straight(line), lF: straight(line), aN: [0, 90], aF: along(up, feet) };
+    if (id === 'stranska_noga') B.lF = straight(-108);
+    edit(id, A, B);
+  }
+  const knees = [up[0] - Math.sqrt(104 * 104 - 40 * 40), 221], bent = two(low, knees, 58, 46, true);
+  const folded = a => [a, -100, -100, 1, 1];
+  edit('stranska_kolena', { t: bent[0] + 180, lN: folded(bent[1]), lF: folded(bent[1]), aN: [18, 90], aF: along(low, bent[2]) },
+    { t: ang(knees, up), lN: folded(ang(up, knees)), lF: folded(ang(up, knees)), aN: [0, 90], aF: along(up, knees) });
+  // kopenhagen: zgornje koleno ostane na klopi, spodnja noga se ji spodaj pridruži
+  const cUp = [220, 190], cLow = [220 - 9.9, 191.6], cKnee = [116, 192], cSag = two(cLow, cKnee, 58, 46, true);
+  const onBench = a => [a, -90, -90, 1, 1], under = a => [a, a - 8, a - 8, 1, 1];
+  edit('kopenhagen', { t: cSag[0] + 180, lN: onBench(cSag[1]), lF: under(-84), aN: [18, 90], aF: along(cLow, cSag[2]) },
+    { t: ang(cKnee, cUp), lN: onBench(ang(cUp, cKnee)), lF: under(-70), aN: [0, 90], aF: along(cUp, cKnee) }, { props: [['bench', 82, 196, 44]] });
+
+  // drobna stopala: povečava
+  set('kratko_stopalo', { props: [['inset', 'arch']], arrow: false });
+  set('everzija', { props: E.everzija.props.concat([['inset', 'evert']]) });
+  set('ravnotezje_oci', { props: [['shut']] });
+  set('zoga_stena', { props: [['wall', 262], ['toss', 262, 108]], arrow: false });
+  // skoki se res odlepijo od tal
+  edit('poskoki', {}, { y: 13 });
+  edit('poskoki_ena', {}, { y: 11 });
+  edit('pristanek', { x: -34 }, {}, { M: { t: 170, lN: [34, -28, 55], lF: [14, -58, 30], aN: [70, 100], aF: [70, 100], x: -16, y: 24 } });
+  // skapularna skleca: prsni koš se spusti med lopatici, nato zgornji hrbet izboči
+  edit('skleca_plus', { aN: [0, 0, .86, .86], aF: [0, 0, .86, .86], c: -5, t: 100 }, { aN: [0, 0, 1, 1], aF: [0, 0, 1, 1], c: 9, t: 103 });
+  // veslanje: prosta roka se opira na stegno
+  const rowSh = at(at(at(at([150, 221], 165, 44), 205, 46), 115, 58), 0, 0), prop = arm(rowSh, [163, 172], false);
+  edit('veslanje', { aF: prop }, { aF: prop });
+  // trebušne: hrbet se zaokroži ali usloči
+  edit('curl_up', {}, { c: 7 });
+  edit('hollow', {}, { c: 8 });
+  edit('superman', { aN: [78, 90], aF: [78, 90], h: 140 }, { c: -7, aN: [100, 106], aF: [100, 106], h: 160 });
+  // dihanje: roki na trebuhu, trebuh se dvigne
+  const belly = y => arm([105, 214], [141, y], false);
+  edit('dihanje', { aN: belly(206), aF: belly(206), c: -1 }, { aN: belly(197), aF: belly(197), c: -9 }, { arrow: false });
+  edit('otrok', {}, { t: 82, h: 68, c: 11 });
+  // razteg sprednjega stegna: roka res drži gleženj
+  const hip = [160, 131], qSh = at(hip, 180, 58), ankle = (thigh, shin) => at(at(hip, thigh, 46), shin, 44);
+  const hA = arm(qSh, ankle(-5, -55), true), hB = arm(qSh, ankle(-14, -162), true);
+  edit('kvadriceps_raz', { aN: hA }, { lN: [-14, -162, -135], aN: hB });
+  // točka, na katero je privezana elastika
+  for (const [id, x, y] of [['zunanja', 60, 100], ['notranja', 292, 100], ['rot_90', 262, 118], ['obraz', 290, 80], ['veslanje_elastika', 268, 110], ['poteg_dol', 258, 42], ['pallof', 60, 118]])
+    set(id, { props: [['post', x, y]].concat(E[id].props) });
+
+  /* poševni pogled za vaje, kjer s strani ali od zgoraj ni jasno, kako stojiš ali ležiš */
+  const dir = (p, q) => q.map((v, i) => v - p[i]);
+  const norm = v => { const n = Math.hypot(...v) || 1; return v.map(a => a / n); };
+  const go = (p, d, l) => p.map((a, i) => a + norm(d)[i] * l);
+  const flip = legs => legs.map(d => [d[0], d[1], -d[2]]);
+  // dva člena od p do q v prostoru; hint pove, kam gre vmesni sklep
+  const reach3 = (p, q, hint, l1, l2) => {
+    const to = dir(p, q), d = Math.min(l1 + l2 - .01, Math.max(Math.abs(l1 - l2) + .01, Math.hypot(...to))), u = norm(to);
+    const along = (l1 * l1 - l2 * l2 + d * d) / (2 * d), off = Math.sqrt(Math.max(0, l1 * l1 - along * along));
+    const dot = hint.reduce((s, v, i) => s + v * u[i], 0), side = norm(hint.map((v, i) => v - u[i] * dot));
+    const mid = p.map((v, i) => v + u[i] * along + side[i] * off);
+    return [norm(dir(p, mid)), norm(dir(mid, q))];
+  };
+  const solid = (id, o) => set(id, Object.assign({ view: '3d', props: [], mat: false, arrow: false, M: null }, o));
+  const twice = d => [d, d];
+
+  // ležanje na trebuhu: glava desno, roke v Y in W
+  const prone = (arms, lift) => ({ hip: [0, 8, 0], up: [1, lift, 0], head: [1, lift + .12, 0], face: [.2, -1, .25], side: [0, 0, 1],
+    lN: [[-1, -.02, .07], [-1, 0, .05], [-1, -.1, 0]], lF: [[-1, -.02, -.07], [-1, 0, -.05], [-1, -.1, 0]], aN: arms, aF: flip(arms) });
+  const flatY = twice([.75, -.06, .66]), highY = twice([.76, .4, .52]), w = [[-.42, .2, .88], [.82, .36, .22]];
+  const lying = { cam: [30, 38], pad: [-105, 135, -62, 62] };
+  solid('yt', Object.assign({ A: prone(flatY, .02), B: prone(highY, .12), arrow: ['handN', 'handF'] }, lying));
+  solid('w_leze', Object.assign({ A: prone(highY, .12), B: prone(w, .14), arrow: ['handN', 'handF'] }, lying));
+
+  // na hrbtu s pokrčenimi koleni: pogled od stopal, da se vidi žoga med koleni
+  const hook = k => ({ hip: [0, 9, 0], up: [1, 0, 0], face: [0, 1, 0], side: [0, 0, 1],
+    lN: [[-.6, .77, k], [-.55, -.8, -k * .5], [-1, 0, 0]], lF: [[-.6, .77, -k], [-.55, -.8, k * .5], [-1, 0, 0]],
+    aN: [[-1, -.12, .3], [-1, -.02, .12]], aF: [[-1, -.12, -.3], [-1, -.02, -.12]] });
+  solid('primikalke', { A: hook(.17), B: hook(.06), cam: [58, 34], pad: [-80, 105, -40, 40], marks: [['ball', 11]] });
+
+  // ležanje na boku: N je zgornja stran, obraz proti gledalcu
+  const onSide = (hip, o) => Object.assign({ hip, up: [1, 0, 0], head: [1, -.06, 0], face: [.15, 0, 1], side: [0, 1, 0] }, o);
+  const headArm = [[1, -.1, .12], [1, -.02, .05]]; // spodnja roka pod glavo
+  const H = [0, 14, 0], hipTop = go(H, [0, 1, 0], 9), shTop = [58, 29, 0];
+  const handOnHip = reach3(shTop, [4, 30, 8], [0, 1, .4], 32, 30);
+  // školjka: zgornje koleno se zavrti okrog črte kolk–peta, zato pete ostanejo skupaj
+  const thigh = [-.7, -.14, .7], shin = [-.7, -.03, -.71];
+  const knee = go(hipTop, thigh, 46), heel = go(knee, shin, 44);
+  const axis = norm(dir(hipTop, heel)), arm_ = dir(hipTop, knee), cos = Math.cos(52 * RAD), sin = -Math.sin(52 * RAD);
+  const cross = [axis[1] * arm_[2] - axis[2] * arm_[1], axis[2] * arm_[0] - axis[0] * arm_[2], axis[0] * arm_[1] - axis[1] * arm_[0]];
+  const dot = axis.reduce((s, v, i) => s + v * arm_[i], 0);
+  let open = hipTop.map((v, i) => v + arm_[i] * cos + cross[i] * sin + axis[i] * dot * (1 - cos));
+  if (open[1] < knee[1]) open = hipTop.map((v, i) => v + arm_[i] * cos - cross[i] * sin + axis[i] * dot * (1 - cos));
+  const bottom = [[-.7, -.12, .7], [-.7, -.01, -.71], [-1, 0, 0]];
+  const clam = k => onSide(H, { lN: [norm(dir(hipTop, k)), norm(dir(k, heel)), [-1, 0, 0]], lF: bottom, aN: handOnHip, aF: headArm });
+  solid('skoljka', { A: clam(knee), B: clam(open), cam: [16, 30], pad: [-90, 100, -35, 60], arrow: ['kneeN'], marks: [['band', 'kneeN', 'kneeF']] });
+  const lift = d => onSide(H, { lN: [d, d, [-.6, 0, .8]], lF: [[-.55, -.08, .83], [-1, 0, 0], [-1, 0, 0]], aN: handOnHip, aF: headArm });
+  solid('odmik_leze', { A: lift(norm([-1, -.1, 0])), B: lift(norm([-.78, .62, -.1])), cam: [14, 24], pad: [-100, 100, -35, 60], arrow: ['ankN'] });
+
+  // odpiranje prsnega koša: zgornja roka gre v loku čez na drugo stran
+  const legs90 = [[[-.2, -.1, 1], [-1, -.02, .1], [-.3, 0, 1]], [[-.2, -.12, 1], [-1, -.01, .1], [-.3, 0, 1]]];
+  const book = (arm, face) => onSide([0, 14, 0], { face, lN: legs90[0], lF: legs90[1], aN: arm, aF: [[.05, -.25, 1], [0, -.06, 1]] });
+  solid('prsni', { A: book(twice(norm([0, -.3, 1])), [.15, 0, 1]), M: book(twice([.05, 1, .05]), [.15, 1, .3]), B: book(twice(norm([0, -.3, -1])), [.15, 1, -.4]),
+    cam: [18, 44], pad: [-60, 105, -70, 75], arrow: ['handN'] });
+  // razteg zadnje rame: ležiš na strani rame, ki jo raztezaš; druga roka potiska zapestje proti tlom
+  const shLow = [58, 3, 0], elbow_ = go(shLow, [0, .02, 1], 32);
+  const sleeper = fore => {
+    const wrist = go(elbow_, fore, 30);
+    return onSide([0, 17, 0], { face: [.1, .1, 1], lN: legs90[0], lF: legs90[1], aF: [norm(dir(shLow, elbow_)), norm(fore)],
+      aN: reach3([58, 33, 0], go(elbow_, fore, 25), [0, .6, 1], 32, 30) });
+  };
+  solid('spalec', { A: sleeper([0, 1, .05]), B: sleeper([-.93, .37, .05]), cam: [-18, 50], pad: [-60, 105, -30, 80], arrow: ['handF'], hl: ['armF'],
+    cue: 'Leži na strani rame, ki jo raztezaš. Z drugo roko nežno potisni zapestje proti tlom.' });
+
+  // proti zasuku: elastika vleče od strani
+  const press = (z, y) => {
+    const hip = [0, 86, 0], leg = x => [norm([x, -1, .16]), norm([0, -1, -.14]), [0, -.1, 1]];
+    const hands = s => reach3([15 * s, 144, 0], [4 * s, y, z], [s, -.8, -.2], 32, 30);
+    return { hip, up: [0, 1, 0], face: [0, 0, 1], side: [1, 0, 0], lN: leg(.14), lF: leg(-.14), aN: hands(1), aF: hands(-1) };
+  };
+  solid('pallof', { A: press(17, 124), B: press(56, 134), cam: [-38, 14], pad: [-45, 45, -30, 45], arrow: ['handN'], hl: ['armN', 'armF', 'torso'],
+    marks: [['post', [-95, 128, 6], 'handF']], guide: ['mark', 'hip', null, 'Boki in prsi ostanejo naravnost'] });
+
+  // zvezda: z isto nogo naprej, vstran in nazaj
+  const star = (foot, drop) => {
+    const hip = [-4, 88 - drop, -drop * .35], stand = reach3([-13, hip[1], hip[2]], [-11, 5, 0], [0, 0, 1], 46, 44);
+    const free = reach3([5, hip[1], hip[2]], foot, [.3, 0, 1], 46, 44);
+    const hang = x => [norm([x, -1, .1]), norm([x * .3, -.6, .8])];
+    return { hip, up: [0, 1, drop * .014], face: [0, 0, 1], side: [1, 0, 0], lN: [...free, [0, -.2, 1]], lF: [...stand, [0, -.1, 1]], aN: hang(.2), aF: hang(-.2) };
+  };
+  const mid = star([8, 16, 4], 3), spots = [[8, 5, 52], [58, 5, 2], [0, 5, -54]];
+  solid('zvezda', { A: mid, B: star(spots[0], 16), keys: [mid, star(spots[0], 16), mid, star(spots[1], 16), mid, star(spots[2], 16)], loop: true,
+    cam: [-28, 24], marks: spots.map(p => ['ray', [-6, 0, 0], [p[0], 0, p[2]]]), hl: ['legN', 'legF'] });
+
+  /* ena pomožna črta na vajo: [vrsta, sklep, sklep, napis] */
+  const guides = [
+    ['line', 'head', 'ankN', 'Ravna črta od glave do pet', 'deska stranska stranska_noga skleca skleca_stena dotik_ramen'],
+    ['line', 'head', 'kneeN', 'Ravna črta od glave do kolen', 'stranska_kolena skleca_kolena kopenhagen'],
+    ['line', 'head', 'kneeN', 'Boki ostanejo iztegnjeni', 'nordijski'],
+    ['line', 'sh', 'kneeN', 'Rame, boki in kolena v eni črti', 'most most_ena zadnja_peta'],
+    ['line', 'head', 'ankF', 'Noga v podaljšku trupa', 'lastovka lastovka_utez'],
+    ['line', 'hip', 'head', 'Hrbet raven', 'mrtvi veslanje zadnja_raz medved'],
+    ['line', 'hip', 'sh', 'Trup pokonci', 'pocep_utez potisk_nad'],
+    ['line', 'handF', 'ankN', 'Roka in noga v eni črti', 'ptica'],
+    ['plumb', 'toeN', null, 'Koleno ne gre daleč čez prste', 'pocep_stol pocep_tempo pocep_ena izpad_nazaj bolgarski stopnica_gor stopnica_dol pristanek'],
+    ['plumb', 'ankN', null, 'Golen navpično', 'stena spanski'],
+    ['plumb', 'handN', null, 'Dlani pod rameni', 'skleca_plus'],
+    ['plumb', 'toeN', null, 'Teža na palcu', 'prsti prsti_ena soleus'],
+    ['plumb', 'ankN', null, 'Boki nad stopalom', 'ravnotezje ravnotezje_oci'],
+    ['level', 'shN', null, 'Roke do višine ramen', 'dvig_scap razteg_elastike'],
+    ['level', 'shN', null, 'Nadlaket v višini rame', 'rot_90'],
+    ['level', 'shN', null, 'Komolci v višini ramen', 'obraz'],
+    ['mark', 'elbN', null, 'Komolec ostane ob boku', 'zunanja notranja veslanje_elastika'],
+    ['mark', 'ankN', null, 'Peta ostane na tleh', 'gleznji'],
+    ['mark', 'ankF', null, 'Peta ostane na tleh', 'meca'],
+    ['mark', 'back', null, 'Ledveni del ob tleh', 'dead_bug hollow curl_up'],
+  ];
+  for (const [type, a, b, text, ids] of guides) for (const id of ids.split(' ')) set(id, { guide: [type, a, b, text] });
+
   window.EX = E;
 })();

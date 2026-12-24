@@ -444,3 +444,21 @@ html[data-dir="prev"]::view-transition-new(root){animation-name:in-left}
 .tabs{z-index:5}
 main.ghost{position:fixed;margin:0;pointer-events:none;overflow:hidden}
 main.ghost *{animation:none!important;transition:none!important}
+
+/* podrobnosti figure */
+.knob{fill:var(--border)}
+.eye{fill:none;stroke:var(--stage);stroke-width:2;stroke-linecap:round}
+.lens{fill:var(--stage);stroke:var(--border);stroke-width:2}
+.thumb .lens,.thumb .lens~*{display:none}
+/* oprema mora biti jasno vidna */
+.stage .prop,.thumb .prop{stroke:color-mix(in srgb,var(--text-muted) 60%,transparent)}
+.stage .box,.thumb .box{fill:color-mix(in srgb,var(--text-muted) 30%,transparent);stroke:color-mix(in srgb,var(--text-muted) 60%,transparent)}
+.stage .knob{fill:var(--text-muted)}
+/* pomožna črta in poševni pogled */
+.guide{fill:none;stroke:var(--text);stroke-width:1.6;stroke-dasharray:5 4;opacity:.7;stroke-linecap:round}
+.note-g{fill:var(--text-muted);text-anchor:middle;font-weight:500}
+.trunk{fill:var(--brand);stroke:var(--brand);stroke-width:9;stroke-linejoin:round}
+.trunk.hot{fill:var(--accent);stroke:var(--accent)}
+.nose{fill:var(--stage)}
+.mat.pad{fill:var(--surface-2);opacity:.9}
+.thumb .guide,.thumb .note-g{display:none}

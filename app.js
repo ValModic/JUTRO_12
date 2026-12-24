@@ -266,6 +266,7 @@
   let raf = 0;
   function progress(ex, t) { // 0..1 med A in B
     const ease = u => .5 - .5 * Math.cos(Math.PI * u);
+    if (ex.loop) return (t / Plan.repSec(ex)) % 1; // krog: vedno v isto smer
     if (ex.beat) { const u = (t / ex.beat) % 2; return ease(u < 1 ? u : 2 - u); }
     if (ex.kind === 'hold') return ease(Math.min(1, t / 2));
     const [down, h1, up, h0] = ex.tempo;
