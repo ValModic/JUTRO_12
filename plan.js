@@ -89,6 +89,32 @@
     return out;
   }
 
+  /* Kaj je na vrsti: tisto, česar najdlje nisi delal. Zamujeno se ne kopiči, le prej pride na vrsto.
+     Težke noge (1) ne pridejo na dan treninga, razen po 10 dneh, takrat v lažji obliki.
+     log: { 'llll-mm-dd': { day: naslov } }. Vrne { type, light, back, days }, type 0 = prosto. */
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const between = (a, b) => Math.round((new Date(b.getFullYear(), b.getMonth(), b.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate())) / 864e5);
+  const parse = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+  const typeOf = title => +Object.keys(DAYS).find(t => title && title.startsWith(DAYS[t].title)) || 0;
+
+  function next(date, log, training, start) {
+    const base = week(training)[date.getDay()], keys = Object.keys(log).filter(k => k < iso(date)).sort(), last = {};
+    keys.forEach(k => { const t = typeOf(log[k].day); if (t) last[t] = parse(k); });
+    const since = t => last[t] ? between(last[t], date) : null;
+    const back = keys.length > 0 && between(parse(keys[keys.length - 1]), date) >= 7; // po tednu premora začneš z manj serijami
+    const waited = since(1) ?? between(start, date), train = training.includes(date.getDay()), free = training.length < 7;
+    const give = (type, light) => ({ type, light: !!light, back, days: since(type) });
+    if (!(base >= 1 && base <= 5)) return give(!train && keys.length && waited >= 7 ? 1 : base); // prost vikend
+    if (!train && waited >= 4) return give(1); // prost dan je priložnost za noge
+    const rank = t => since(t) ?? 999, turn = t => keys.length ? t : (t - base + 5) % 5; // ob prvi uporabi po dnevu v tednu, sicer zamujeno prej
+    const order = [1, 2, 3, 4, 5].sort((a, b) => rank(b) - rank(a) || turn(a) - turn(b));
+    if (train && free) {
+      if (keys.length && waited >= 10) return give(1, true);
+      return give(order.find(t => t !== 1));
+    }
+    return give(order[0]);
+  }
+
   function position(start, date) {
     const monday = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
     const week = Math.max(0, Math.round((monday(date) - monday(start)) / 6048e5));
@@ -133,7 +159,8 @@
     const missing = check.missing || [];
     const disliked = check.disliked || [];
     const without = id => missing.some(g => GEAR[g] && GEAR[g].includes(id));
-    const ease = check.ease || [];
+    const ease = (check.ease || []).concat(check.light ? ['koleno'] : []); // lažje noge: brez nordijskega in skokov
+    const tired = check.tired || check.back;
     const hard = id => ease.some(a => HARD[a].includes(id));
     const soft = id => EX[id].areas.some(a => ease.includes(a));
     const lacks = id => without(id) || disliked.includes(id) || hard(id); // te vaje ne pridejo v plan
@@ -153,7 +180,8 @@
     const fresh = id => pos.week < 4 && EASY_START.includes(id);
     items.forEach(i => { if (fresh(i.id)) i.sets = 1; });
     items.forEach(i => { if (soft(i.id)) { i.sets = 1; i.n = Math.max(EX[i.id].kind === 'reps' ? 3 : 10, Math.round(i.n * .7)); } });
-    if (check.tired) items.forEach(i => { if (i.sets > 2) i.sets = 2; else if (i.sets === 2 && EX[i.id].sides === 2) i.sets = 1; });
+    if (check.light) items.forEach(i => { i.sets = 1; });
+    if (tired) items.forEach(i => { if (i.sets > 2) i.sets = 2; else if (i.sets === 2 && EX[i.id].sides === 2) i.sets = 1; });
 
     // Predolgo: najprej serije pomožnih vaj, nato kakšna pomožna vaja v celoti, šele potem serije glavnih.
     const longest = list => list.sort((a, b) => itemSec(b) - itemSec(a))[0];
@@ -172,7 +200,7 @@
     // Prekratko: dodaj serijo, če ni utrujenosti, sicer dodaj umirjanje.
     let guard = 0;
     while (total(items) < MIN && guard++ < 40) {
-      const one = !check.tired && items.find(i => !soft(i.id) && !fresh(i.id) && i.sets === 1 && EX[i.id].sets > 1 && total(items) + itemSec(i) < MAX);
+      const one = !tired && !check.light && items.find(i => !soft(i.id) && !fresh(i.id) && i.sets === 1 && EX[i.id].sets > 1 && total(items) + itemSec(i) < MAX);
       if (one) { one.sets = 2; continue; }
       const id = FILL.find(f => !items.some(i => i.id === f) && !hurts(f) && !lacks(f));
       if (id) { items.push({ id, sets: 1, n: dose(EX[id], 0, 0) }); continue; }
@@ -180,8 +208,8 @@
       if (!grow) break;
       grow.n += EX[grow.id].kind === 'reps' ? 2 : 10;
     }
-    return { title: plan.title, sub: plan.sub, items, seconds: total(items) };
+    return { title: plan.title + (check.light ? ', lažja' : ''), sub: plan.sub, items, seconds: total(items) };
   }
 
-  window.Plan = { rest: 1, DAYS, GEAR, build, week, position, stepsFor, itemSec, repSec };
+  window.Plan = { rest: 1, DAYS, GEAR, build, week, next, typeOf, position, stepsFor, itemSec, repSec };
 })();
