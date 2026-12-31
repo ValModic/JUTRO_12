@@ -97,7 +97,8 @@
   const parse = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
   const typeOf = title => +Object.keys(DAYS).find(t => title && title.startsWith(DAYS[t].title)) || 0;
 
-  function next(date, log, training, start) {
+  function next(date, log, training, start, skip = []) {
+    if (skip.includes(iso(date))) return { type: 0, skipped: true };
     const base = week(training)[date.getDay()], keys = Object.keys(log).filter(k => k < iso(date)).sort(), last = {};
     keys.forEach(k => { const t = typeOf(log[k].day); if (t) last[t] = parse(k); });
     const since = t => last[t] ? between(last[t], date) : null;
@@ -106,11 +107,19 @@
     const give = (type, light) => ({ type, light: !!light, back, days: since(type) });
     if (!(base >= 1 && base <= 5)) return give(!train && keys.length && waited >= 7 ? 1 : base); // prost vikend
     if (!train && waited >= 4) return give(1); // prost dan je priložnost za noge
-    const rank = t => since(t) ?? 999, turn = t => keys.length ? t : (t - base + 5) % 5; // ob prvi uporabi po dnevu v tednu, sicer zamujeno prej
+    // če ta teden kakšen dan odpade, najprej izpade najlažja vadba (mehka rama), razen če je ni bilo 10 dni
+    const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate() - (date.getDay() + 6) % 7);
+    const tight = skip.some(k => { const d = parse(k); return between(monday, d) >= 0 && between(monday, d) < 7 && week(training)[d.getDay()] >= 1 && week(training)[d.getDay()] <= 5; });
+    const rank = t => tight && t === 5 && (since(5) ?? between(start, date)) < 10 ? -1 : since(t) ?? 999, turn = t => keys.length ? t : (t - base + 5) % 5; // ob prvi uporabi po dnevu v tednu, sicer zamujeno prej
     const order = [1, 2, 3, 4, 5].sort((a, b) => rank(b) - rank(a) || turn(a) - turn(b));
     if (train && free) {
-      if (keys.length && waited >= 10) return give(1, true);
-      return give(order.find(t => t !== 1));
+      // če je čez dan ali dva prost dan, noge raje počakajo nanj v polni obliki
+      const soon = [1, 2].some(n => { const d = new Date(date.getFullYear(), date.getMonth(), date.getDate() + n); return !training.includes(d.getDay()) && !skip.includes(iso(d)); });
+      if (keys.length && waited >= 10 && !soon) return give(1, true);
+      const pick = order.find(t => t !== 1);
+      // ponedeljkove noge so izpadle: dobiš jih namesto ene od dveh vadb za rame
+      if (keys.length && waited >= 8 && !soon && (pick === 2 || pick === 5)) return give(1, true);
+      return give(pick);
     }
     return give(order[0]);
   }
