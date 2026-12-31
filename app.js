@@ -526,7 +526,8 @@
       const sheet = openSheet(`<header><h1>Prilagodi</h1></header>
         <h2>Kako si danes?</h2><div class="seg" data-on="${+check.tired}"><i></i><button data-tired="0">Dobro</button><button data-tired="1">Utrujen</button></div>
         <h2>Te kaj boli?</h2><div class="chips"><button data-pain="">Nič</button>${PAINS.map(p => `<button data-pain="${p}">${cap(p)}</button>`).join('')}</div>
-        <h2>Kaj bi delal danes?</h2><div class="chips">${[1, 2, 3, 4, 5].map(t => `<button data-type="${t}" aria-pressed="${dayNo() === t}">${Plan.DAYS[t].title}</button>`).join('')}</div>`);
+        <h2>Kaj bi delal danes?</h2><button class="auto" data-type="0" aria-pressed="${chosenDay == null}"><span>Po programu<small>${todayPlan().type ? Plan.DAYS[todayPlan().type].title + (todayPlan().light ? ', lažja' : '') : 'Prosto'}</small></span>${icon('check')}</button>
+        <div class="chips">${[1, 2, 3, 4, 5].map(t => `<button data-type="${t}" aria-pressed="${chosenDay === t}">${Plan.DAYS[t].title}</button>`).join('')}</div>`);
       sheet.querySelector('.close').textContent = 'Končano';
       const bind = (sel, fn) => sheet.querySelectorAll(sel).forEach(el => el.addEventListener('click', () => { buzz(8); fn(el); }));
       bind('[data-tired]', b => { check.tired = b.dataset.tired === '1'; update(true); });
@@ -537,7 +538,7 @@
       });
       // druga vadba zamenja ves zaslon, zato se ta nariše na novo, ko se plošča zapre
       bind('[data-type]', b => {
-        chosenDay = +b.dataset.type === todayPlan().type ? null : +b.dataset.type;
+        chosenDay = +b.dataset.type || null; // 0: po programu
         sheet.querySelectorAll('[data-type]').forEach(x => x.setAttribute('aria-pressed', x === b));
         sheet.addEventListener('close', () => { if (screen === 'home') home(); }, { once: true });
       });
@@ -663,7 +664,8 @@
     const d = fromIso(key), e = state.log[key];
     if (e) return { title: e.day, items: (e.items || []).filter(i => EX[i.id]),
       info: `<p>Opravljeno, <span class="num">${e.min}</span> min</p><p class="muted">Počutje: ${e.tired ? 'utrujen' : 'dobro'}. Bolečine: ${e.pain?.length ? e.pain.filter(p => PAINS.includes(p)).join(', ') : 'brez'}.${FEEL[e.feel] ? ' Težavnost: ' + FEEL[e.feel] + '.' : ''}</p>` };
-    const p = planFor(d), planDay = p.type;
+    // za nazaj pokažem običajni teden; prilagajanje velja od danes naprej
+    const p = key < iso(today()) ? { type: skipped(d) ? 0 : Plan.week(training())[d.getDay()], skipped: skipped(d) } : planFor(d), planDay = p.type;
     if (planDay === 0) return { title: p.skipped ? 'Ne moreš' : 'Prost dan', items: [], info: '<p class="muted">Ta dan ni vadbe.</p>' };
     const s = sessionFor(d, planDay, { pain: [], tired: false, light: p.light, back: p.back });
     return { title: s.title, items: s.items, info: `<p>${key >= iso(today()) ? 'Načrtovano' : key < state.start ? 'Pred začetkom' : 'Ni opravljeno'}, <span class="num">${clock(s.seconds)}</span> min</p>` };
